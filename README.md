@@ -1,29 +1,29 @@
-# Relay
+# Relay: Echoes in the Mycelium
 
-Isometric acoustic stealth-puzzle built with TypeScript, Three.js, and Vite.
+Relay is a browser-playable 3D acoustic stealth puzzle. Route echoes through fungal relays, use wet terrain to carry sound, and avoid sentinels while staying within each chamber's noise budget.
 
-Every movement or pulse emits a frequency band (`low`, `mid`, `high`). Limestone walls block direct sound and reflect echoes; fungal relay nodes forward matching bands along linked edges. Sentinels investigate the tile where an echo arrives, not where you stood.
+## Play
 
-## Controls
+- Click the game view and move the mouse to orbit the close third-person camera through a full 360°; press `Esc` to release pointer lock. Drag with the mouse if pointer lock is unavailable.
+- On touch screens, swipe to look and use the on-screen directional pad to move. Pinch or use the mouse wheel to adjust the field of view.
+- Move with `WASD` or the arrow keys. Movement is relative to the camera direction.
+- Choose an echo band with `1`, `2`, or `3`, then press `Space` to emit a pulse. Click or tap a reachable floor tile to toss an echo there.
+- Press `.` to wait, `Z` to undo, `R` to reset, `N`/`P` to change chambers, and use the buttons to copy or load a replay.
 
-- `WASD` / Arrow keys: step (emits a quiet `low` footstep)
-- `1` / `2` / `3`: select `low` / `mid` / `high` pulse band
-- `Space`: emit pulse on current tile
-- `Q` / `E`: throw pebble north/south or click any adjacent/visible floor tile to toss a decoy
-- `Z`: undo last turn
-- `R`: reset chamber
-- `N` / `P`: next / previous chamber
+The campaign includes authored chambers and seeded generated chambers. Completed chamber turn counts are saved in local storage. The production build can be installed as a PWA and caches the app shell for offline launch after the first successful visit.
 
-## Run locally
+## Development
 
-```bash
+```sh
 npm install
 npm run dev
 ```
 
-## Build & verify
+Create and validate the production bundle with `npm run build`. Run the existing simulation tests with `npm test` and validate authored/generated levels with `npm run verify:levels`.
 
-```bash
-npm run build
-npm run verify:levels
-```
+## Stack
+
+- TypeScript and Vite
+- Three.js for the real-time 3D scene and camera controls
+- Web Audio API for procedural acoustic feedback
+- Web app manifest and service worker for install/offline support
