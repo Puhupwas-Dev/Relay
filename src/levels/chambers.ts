@@ -5,6 +5,7 @@ export const CHAMBERS: LevelDefinition[] = [
     id: 'chamber-01',
     name: '01 · First Echo',
     parTurns: 11,
+    noiseBudget: 10,
     width: 11,
     height: 8,
     rows: [
@@ -14,7 +15,7 @@ export const CHAMBERS: LevelDefinition[] = [
       '#..#......E',
       '#..#...#..#',
       '#......#..#',
-      '#..~......#',
+      '#..~.*....#',
       '###########',
     ],
     playerStart: { x: 1, z: 5 },
@@ -25,6 +26,7 @@ export const CHAMBERS: LevelDefinition[] = [
     sentinels: [
       {
         id: 's1',
+        hearing: 'high',
         patrol: [
           { x: 9, z: 3 },
           { x: 9, z: 2 },
@@ -37,6 +39,7 @@ export const CHAMBERS: LevelDefinition[] = [
     id: 'chamber-02',
     name: '02 · Split Mycelium',
     parTurns: 14,
+    noiseBudget: 12,
     width: 12,
     height: 9,
     rows: [
@@ -47,7 +50,7 @@ export const CHAMBERS: LevelDefinition[] = [
       '#...#......#',
       '###.#..#...#',
       '#...~..#...#',
-      '#......#...#',
+      '#..*...#...#',
       '############',
     ],
     playerStart: { x: 1, z: 6 },
@@ -59,6 +62,7 @@ export const CHAMBERS: LevelDefinition[] = [
     sentinels: [
       {
         id: 's1',
+        hearing: 'high',
         patrol: [
           { x: 10, z: 3 },
           { x: 10, z: 4 },
@@ -67,6 +71,7 @@ export const CHAMBERS: LevelDefinition[] = [
       },
       {
         id: 's2',
+        hearing: 'low',
         patrol: [
           { x: 6, z: 4 },
           { x: 6, z: 3 },
@@ -79,6 +84,7 @@ export const CHAMBERS: LevelDefinition[] = [
     id: 'chamber-03',
     name: '03 · Damp Gallery',
     parTurns: 16,
+    noiseBudget: 14,
     width: 13,
     height: 9,
     rows: [
@@ -87,7 +93,7 @@ export const CHAMBERS: LevelDefinition[] = [
       '#..#..#..#..#',
       '#..#.....#..E',
       '#..####..#..#',
-      '#..~.....#..#',
+      '#..~.*...#..#',
       '#..#..~.....#',
       '#.....#.....#',
       '#############',
@@ -109,6 +115,7 @@ export const CHAMBERS: LevelDefinition[] = [
       },
       {
         id: 's2',
+        hearing: 'mid',
         patrol: [
           { x: 7, z: 5 },
           { x: 8, z: 5 },
@@ -121,6 +128,7 @@ export const CHAMBERS: LevelDefinition[] = [
     id: 'chamber-04',
     name: '04 · Corner Bounce',
     parTurns: 15,
+    noiseBudget: 13,
     width: 13,
     height: 9,
     rows: [
@@ -129,7 +137,7 @@ export const CHAMBERS: LevelDefinition[] = [
       '#.###.#.###.#',
       '#...~.....#.E',
       '###.#.###.#.#',
-      '#...#.....#.#',
+      '#...#..*..#.#',
       '#.~.###.#...#',
       '#.......#...#',
       '#############',
@@ -151,6 +159,7 @@ export const CHAMBERS: LevelDefinition[] = [
       },
       {
         id: 's2',
+        hearing: 'low',
         patrol: [
           { x: 5, z: 3 },
           { x: 6, z: 3 },
@@ -163,6 +172,7 @@ export const CHAMBERS: LevelDefinition[] = [
     id: 'chamber-05',
     name: '05 · Twin Vaults',
     parTurns: 18,
+    noiseBudget: 15,
     width: 14,
     height: 9,
     rows: [
@@ -171,14 +181,22 @@ export const CHAMBERS: LevelDefinition[] = [
       '#.#.#.##.#.#.#',
       '#.#...##...#.E',
       '#.~.###..#.#.#',
-      '#...#....#...#',
+      '#...#..*.#...#',
       '#.###.##.###.#',
       '#.....~......#',
       '##############',
     ],
     playerStart: { x: 1, z: 7 },
     relays: [
-      { id: 'r1', x: 6, z: 7, accepts: 'low', emits: 'mid', links: ['r2'] },
+      {
+        id: 'r1',
+        x: 6,
+        z: 7,
+        accepts: 'low',
+        emits: 'mid',
+        links: ['r2'],
+        rewriteLinksTo: ['r3'],
+      },
       { id: 'r2', x: 8, z: 5, accepts: 'mid', emits: 'high', links: ['r3'] },
       { id: 'r3', x: 12, z: 7, accepts: 'high', emits: 'high', links: [] },
     ],
@@ -205,6 +223,7 @@ export const CHAMBERS: LevelDefinition[] = [
     id: 'chamber-06',
     name: '06 · Deep Choir',
     parTurns: 20,
+    noiseBudget: 16,
     width: 14,
     height: 10,
     rows: [
@@ -215,7 +234,7 @@ export const CHAMBERS: LevelDefinition[] = [
       '####.#.###.#.#',
       '#....#...~.#.#',
       '#.##.###.#.#.#',
-      '#.~..#...#...#',
+      '#.~..#*..#...#',
       '#......#.....#',
       '##############',
     ],
@@ -239,6 +258,102 @@ export const CHAMBERS: LevelDefinition[] = [
         patrol: [
           { x: 6, z: 5 },
           { x: 7, z: 5 },
+        ],
+        facing: { x: -1, z: 0 },
+      },
+    ],
+  },
+  {
+    id: 'chamber-07',
+    name: '07 · Sealed Gate',
+    parTurns: 17,
+    noiseBudget: 14,
+    width: 14,
+    height: 9,
+    rows: [
+      '##############',
+      '#..~...#.....#',
+      '#..#...#..#..#',
+      '#..#......#..E',
+      '#..####...#..#',
+      '#..*...#..#..#',
+      '#..~...#.....#',
+      '#......#.....#',
+      '##############',
+    ],
+    playerStart: { x: 1, z: 7 },
+    relays: [
+      { id: 'r1', x: 3, z: 5, accepts: 'mid', emits: 'high', links: ['r2'] },
+      { id: 'r2', x: 9, z: 6, accepts: 'high', emits: 'high', links: [] },
+    ],
+    doors: [
+      { id: 'd1', x: 11, z: 3, relayId: 'r2', band: 'high' },
+    ],
+    sentinels: [
+      {
+        id: 's1',
+        hearing: 'high',
+        patrol: [
+          { x: 12, z: 2 },
+          { x: 12, z: 5 },
+        ],
+        facing: { x: 0, z: 1 },
+      },
+    ],
+  },
+  {
+    id: 'chamber-08',
+    name: '08 · Growing Network',
+    parTurns: 19,
+    noiseBudget: 15,
+    width: 15,
+    height: 10,
+    rows: [
+      '###############',
+      '#..~...#......#',
+      '#..###.#..##..#',
+      '#......#..##..E',
+      '####.#.#......#',
+      '#..*.#....##..#',
+      '#.##.###..##..#',
+      '#.~..#........#',
+      '#......#......#',
+      '###############',
+    ],
+    playerStart: { x: 1, z: 8 },
+    relays: [
+      {
+        id: 'r1',
+        x: 3,
+        z: 5,
+        accepts: 'high',
+        emits: 'mid',
+        links: ['r2'],
+        rewriteLinksTo: ['r3'],
+      },
+      { id: 'r2', x: 8, z: 1, accepts: 'mid', emits: 'high', links: ['r4'] },
+      { id: 'r3', x: 8, z: 7, accepts: 'mid', emits: 'high', links: ['r4'] },
+      { id: 'r4', x: 13, z: 7, accepts: 'high', emits: 'high', links: [] },
+    ],
+    doors: [
+      { id: 'd1', x: 12, z: 3, relayId: 'r4', band: 'high' },
+    ],
+    sentinels: [
+      {
+        id: 's1',
+        hearing: 'high',
+        patrol: [
+          { x: 13, z: 2 },
+          { x: 13, z: 4 },
+        ],
+        facing: { x: -1, z: 0 },
+      },
+      {
+        id: 's2',
+        hearing: 'mid',
+        patrol: [
+          { x: 7, z: 5 },
+          { x: 8, z: 5 },
         ],
         facing: { x: -1, z: 0 },
       },
