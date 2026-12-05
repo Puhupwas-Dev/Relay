@@ -1,13 +1,14 @@
 {
   "name": "relay",
-  "version": "1.0.0",
+  "version": "1.2.0",
   "private": true,
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
-    "verify:levels": "node --experimental-strip-types scripts/verify-levels.ts"
+    "verify:levels": "node --experimental-strip-types scripts/verify-levels.ts",
+    "test": "node --experimental-strip-types --test tests/*.test.ts"
   },
   "dependencies": {
     "three": "^0.170.0"

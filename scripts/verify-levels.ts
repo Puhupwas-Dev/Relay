@@ -1,11 +1,11 @@
 import { isWalkable } from '../src/sim/acoustics.ts';
 import { CHAMBERS } from '../src/levels/chambers.ts';
-import { generateChamber } from '../src/levels/generator.ts';
+import { dailySeed, generateChamber } from '../src/levels/generator.ts';
 import { createInitialState } from '../src/sim/engine.ts';
 
 const suite = [
   ...CHAMBERS,
-  generateChamber(104729, CHAMBERS.length + 1),
+  generateChamber(dailySeed(), CHAMBERS.length + 1),
   generateChamber(224737, CHAMBERS.length + 2),
 ];
 
@@ -43,6 +43,13 @@ for (const chamber of suite) {
     }
   }
 
+  for (const door of state.doors) {
+    if (!relayIds.has(door.relayId)) {
+      console.error(`${chamber.id}: door ${door.id} references missing relay ${door.relayId}`);
+      failed = true;
+    }
+  }
+
   for (const s of state.sentinels) {
     if (!isWalkable(state.tiles, s.x, s.z)) {
       console.error(`${chamber.id}: sentinel ${s.id} on blocked tile`);
@@ -52,6 +59,6 @@ for (const chamber of suite) {
 }
 
 if (failed) {
-  process.exit(1);
+  throw new Error('Chamber verification failed');
 }
 console.log(`Verified ${suite.length} chambers.`);
