@@ -18,16 +18,19 @@ export class RelayScene {
   private floorMeshes: THREE.Mesh[] = [];
   private rings: EchoRing[] = [];
   private nextRingId = 1;
-  private center = new THREE.Vector3(5, 0, 4);
-  private focus = new THREE.Vector3(5, 0, 4);
-  private desiredFocus = new THREE.Vector3(5, 0, 4);
-  private orbit = new THREE.Spherical(13, Math.PI / 3.25, Math.PI / 4);
-  private desiredOrbit = this.orbit.clone();
+  private focus = new THREE.Vector3(1, 0, 1);
+  private desiredFocus = new THREE.Vector3(1, 0, 1);
+  private yaw = 0;
+  private desiredYaw = 0;
+  private playerFacing = 0;
+  private pitch = 0;
+  private desiredPitch = 0;
+  private wallMeshes: THREE.Mesh[] = [];
   private cameraTouch = new Map<number, THREE.Vector2>();
   private lastPinchDistance = 0;
-  private lastPointer = new THREE.Vector2();
   private pointerDragging = false;
   private draggedSinceDown = false;
+  private lastPointerType: string = 'mouse';
   private particleCloud?: THREE.Points;
   private particleMaterial?: THREE.PointsMaterial;
   private elapsed = 0;
@@ -35,6 +38,7 @@ export class RelayScene {
   private playerVisualPosition = new THREE.Vector3();
   private playerTarget = new THREE.Vector3();
   private hasPlayerVisualPosition = false;
+  private lookActivation = false;
   private sentinelActors: THREE.Object3D[] = [];
   private relayActors: THREE.Object3D[] = [];
   private reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -63,8 +67,8 @@ export class RelayScene {
     this.scene.fog = new THREE.FogExp2(0x071019, 0.018);
 
     const aspect = container.clientWidth / Math.max(1, container.clientHeight);
-    this.camera = new THREE.PerspectiveCamera(42, aspect, 0.1, 160);
-    this.applyCameraOrbit();
+    this.camera = new THREE.PerspectiveCamera(60, aspect, 0.08, 90);
+    this.camera.rotation.order = 'YXZ';
 
     const hemi = new THREE.HemisphereLight(0x9ed8e8, 0x101a25, 1.25);
     this.scene.add(hemi);
@@ -89,10 +93,25 @@ export class RelayScene {
     this.bindCameraControls();
   }
 
-  private applyCameraOrbit(): void {
-    const offset = new THREE.Vector3().setFromSpherical(this.orbit);
-    this.camera.position.copy(this.focus).add(offset);
-    this.camera.lookAt(this.focus);
+  private applyChaseView(): void {
+    // Keep the look target above the low cave walls. Otherwise the collision
+    // ray shortens the follow distance and pushes the avatar into the frame.
+    const target = new THREE.Vector3(this.focus.x, 1.36, this.focus.z);
+    const followDistance = 2.7;
+    const offset = new THREE.Vector3(
+      Math.sin(this.yaw) * followDistance,
+      1.15 - this.pitch * 1.1,
+      Math.cos(this.yaw) * followDistance,
+    );
+    const destination = target.clone().add(offset);
+    const delta = destination.clone().sub(target);
+    const distance = delta.length();
+    this.raycaster.set(target, delta.normalize());
+    this.raycaster.far = distance;
+    const wall = this.raycaster.intersectObjects(this.wallMeshes, false)[0];
+    if (wall) destination.copy(target).addScaledVector(delta, Math.max(0.55, wall.distance - 0.18));
+    this.camera.position.copy(destination);
+    this.camera.lookAt(target);
   }
 
   private createAtmosphere(): void {
@@ -124,11 +143,20 @@ export class RelayScene {
 
   private bindCameraControls(): void {
     const canvas = this.renderer.domElement;
+    canvas.addEventListener('click', () => {
+      if (this.lastPointerType !== 'mouse' || this.draggedSinceDown || document.pointerLockElement === canvas || !canvas.requestPointerLock) return;
+      this.lookActivation = true;
+      try {
+        void canvas.requestPointerLock().catch(() => undefined);
+      } catch {
+        // Drag-look remains available when the browser refuses pointer lock.
+      }
+    });
     canvas.addEventListener('pointerdown', (event) => {
-      if (event.pointerType === 'mouse' && event.button === 0) return;
+      if (event.pointerType === 'mouse' && event.button !== 0 && event.button !== 2) return;
+      this.lastPointerType = event.pointerType;
       canvas.setPointerCapture(event.pointerId);
       this.cameraTouch.set(event.pointerId, new THREE.Vector2(event.clientX, event.clientY));
-      this.lastPointer.set(event.clientX, event.clientY);
       this.pointerDragging = true;
       this.draggedSinceDown = false;
       if (this.cameraTouch.size === 2) {
@@ -137,6 +165,11 @@ export class RelayScene {
       }
     });
     canvas.addEventListener('pointermove', (event) => {
+      if (document.pointerLockElement === canvas) {
+        this.desiredYaw -= event.movementX * 0.0025;
+        this.desiredPitch = THREE.MathUtils.clamp(this.desiredPitch - event.movementY * 0.002, -0.75, 0.6);
+        return;
+      }
       const point = this.cameraTouch.get(event.pointerId);
       if (!point) return;
       const next = new THREE.Vector2(event.clientX, event.clientY);
@@ -146,11 +179,8 @@ export class RelayScene {
         const distance = points[0].distanceTo(points[1]);
         if (this.lastPinchDistance > 0) {
           const scale = this.lastPinchDistance / Math.max(1, distance);
-          this.desiredOrbit.radius = THREE.MathUtils.clamp(
-            this.desiredOrbit.radius * scale,
-            5.5,
-            25,
-          );
+          this.camera.fov = THREE.MathUtils.clamp(this.camera.fov * scale, 48, 92);
+          this.camera.updateProjectionMatrix();
         }
         this.lastPinchDistance = distance;
         return;
@@ -158,12 +188,8 @@ export class RelayScene {
       const delta = next.clone().sub(point);
       if (this.pointerDragging && Math.abs(delta.x) + Math.abs(delta.y) > 1) {
         this.draggedSinceDown = true;
-        this.desiredOrbit.theta -= delta.x * 0.006;
-        this.desiredOrbit.phi = THREE.MathUtils.clamp(
-          this.desiredOrbit.phi + delta.y * 0.004,
-          0.45,
-          1.28,
-        );
+        this.desiredYaw -= delta.x * 0.004;
+        this.desiredPitch = THREE.MathUtils.clamp(this.desiredPitch - delta.y * 0.003, -0.95, 0.72);
       }
       point.copy(next);
     });
@@ -176,11 +202,8 @@ export class RelayScene {
     canvas.addEventListener('pointercancel', release);
     canvas.addEventListener('wheel', (event) => {
       event.preventDefault();
-      this.desiredOrbit.radius = THREE.MathUtils.clamp(
-        this.desiredOrbit.radius + event.deltaY * 0.012,
-        5.5,
-        25,
-      );
+      this.camera.fov = THREE.MathUtils.clamp(this.camera.fov + event.deltaY * 0.025, 52, 92);
+      this.camera.updateProjectionMatrix();
     }, { passive: false });
     canvas.addEventListener('contextmenu', (event) => event.preventDefault());
   }
@@ -190,8 +213,7 @@ export class RelayScene {
     const h = Math.max(1, this.container.clientHeight);
     const aspect = w / h;
     this.camera.aspect = aspect;
-    if (w < 620) this.camera.fov = 48;
-    else this.camera.fov = 42;
+    this.camera.fov = w < 620 ? 68 : 58;
     this.camera.updateProjectionMatrix();
     this.renderer.setSize(w, h);
   }
@@ -202,23 +224,48 @@ export class RelayScene {
     return dragged;
   }
 
+  public consumeLookActivation(): boolean {
+    const activated = this.lookActivation;
+    this.lookActivation = false;
+    return activated;
+  }
+
+  public relativeMove(direction: 'forward' | 'back' | 'left' | 'right'): GridPos {
+    const yaw = this.desiredYaw;
+    let forwardX = -Math.sin(yaw);
+    let forwardZ = -Math.cos(yaw);
+    if (Math.abs(forwardX) > Math.abs(forwardZ)) {
+      forwardX = Math.sign(forwardX);
+      forwardZ = 0;
+    } else {
+      forwardX = 0;
+      forwardZ = Math.sign(forwardZ);
+    }
+    const rightX = -forwardZ;
+    const rightZ = forwardX;
+    if (direction === 'forward') return { x: forwardX, z: forwardZ };
+    if (direction === 'back') return { x: -forwardX, z: -forwardZ };
+    if (direction === 'right') return { x: rightX, z: rightZ };
+    return { x: -rightX, z: -rightZ };
+  }
+
   public buildBoard(state: GameState): void {
     this.boardGroup.clear();
     this.floorMeshes = [];
+    this.wallMeshes = [];
 
-    this.center.set((state.width - 1) / 2, 0, (state.height - 1) / 2);
     this.hasPlayerVisualPosition = false;
     this.focus.set(state.player.x, 0, state.player.z);
     this.desiredFocus.copy(this.focus);
-    this.desiredOrbit.radius = Math.max(state.width, state.height) * 1.42;
-    this.desiredOrbit.phi = 0.88;
-    this.desiredOrbit.theta = Math.PI / 4;
-    this.orbit.copy(this.desiredOrbit);
-    this.applyCameraOrbit();
+    this.yaw = 0;
+    this.desiredYaw = 0;
+    this.pitch = 0;
+    this.desiredPitch = 0;
+    this.applyChaseView();
     this.resize();
 
     const tileGeo = new THREE.BoxGeometry(0.95, 0.22, 0.95);
-    const wallGeo = new THREE.BoxGeometry(0.96, 1.18, 0.96);
+    const wallGeo = new THREE.BoxGeometry(0.96, 0.62, 0.96);
 
     const floorMat = new THREE.MeshStandardMaterial({
       color: 0x1b2934,
@@ -256,6 +303,31 @@ export class RelayScene {
       metalness: 0.12,
     });
 
+    const roof = new THREE.Mesh(
+      new THREE.BoxGeometry(state.width + 1, 0.32, state.height + 1),
+      new THREE.MeshStandardMaterial({ color: 0x223337, roughness: 1, metalness: 0 }),
+    );
+    roof.position.set((state.width - 1) / 2, 4.65, (state.height - 1) / 2);
+    roof.receiveShadow = true;
+    this.boardGroup.add(roof);
+
+    const dripGeo = new THREE.ConeGeometry(0.12, 0.52, 5);
+    dripGeo.rotateX(Math.PI);
+    const dripMat = new THREE.MeshStandardMaterial({ color: 0x24363a, roughness: 0.95 });
+    for (let i = 0; i < Math.floor(state.width * state.height / 7); i++) {
+      const drip = new THREE.Mesh(dripGeo, dripMat);
+      drip.position.set(Math.random() * (state.width - 1), 4.5, Math.random() * (state.height - 1));
+      this.boardGroup.add(drip);
+    }
+
+    const particlePositions = this.particleCloud?.geometry.getAttribute('position') as THREE.BufferAttribute | undefined;
+    if (particlePositions) {
+      for (let i = 0; i < particlePositions.count; i++) {
+        particlePositions.setXYZ(i, Math.random() * state.width, Math.random() * 2.25 + 0.28, Math.random() * state.height);
+      }
+      particlePositions.needsUpdate = true;
+    }
+
     const doorCoords = new Set(state.doors.map((d) => `${d.x},${d.z}`));
 
     for (let z = 0; z < state.height; z++) {
@@ -265,10 +337,11 @@ export class RelayScene {
 
         if (kind === 'wall' && !doorCoords.has(`${x},${z}`)) {
           const wall = new THREE.Mesh(wallGeo, wallMat);
-          wall.position.set(x, 0.59, z);
+          wall.position.set(x, 0.29, z);
           wall.castShadow = true;
           wall.receiveShadow = true;
           this.boardGroup.add(wall);
+          this.wallMeshes.push(wall);
           continue;
         }
 
@@ -294,6 +367,11 @@ export class RelayScene {
 
   public syncState(state: GameState): void {
     this.desiredFocus.set(state.player.x, 0, state.player.z);
+    const lastAction = state.actions.at(-1);
+    if (lastAction?.type === 'move' && (lastAction.dx !== 0 || lastAction.dz !== 0)) {
+      this.playerFacing = Math.atan2(-lastAction.dx, -lastAction.dz);
+      this.desiredYaw = this.playerFacing;
+    }
     this.dynamicGroup.clear();
     this.playerActor = undefined;
     this.sentinelActors = [];
@@ -336,31 +414,64 @@ export class RelayScene {
       this.dynamicGroup.add(mesh);
     }
 
-    // Player silhouette
-    const playerGroup = new THREE.Group();
-    const cloak = new THREE.Mesh(
-      new THREE.ConeGeometry(0.28, 0.72, 6),
-      new THREE.MeshStandardMaterial({ color: 0x161c24, roughness: 0.7 }),
-    );
-    cloak.position.y = 0.36;
-    const hood = new THREE.Mesh(
-      new THREE.SphereGeometry(0.17, 8, 8),
-      new THREE.MeshStandardMaterial({
-        color: 0x222c38,
-        emissive: BAND_COLORS[state.selectedBand],
-        emissiveIntensity: 0.28,
-      }),
-    );
-    hood.position.y = 0.72;
-    playerGroup.add(cloak, hood);
+    // Keep the whole playable character visible in a close follow camera.
     this.playerTarget.set(state.player.x, 0, state.player.z);
     if (!this.hasPlayerVisualPosition) {
       this.playerVisualPosition.copy(this.playerTarget);
       this.hasPlayerVisualPosition = true;
     }
-    playerGroup.position.copy(this.playerVisualPosition);
-    this.dynamicGroup.add(playerGroup);
-    this.playerActor = playerGroup;
+    const player = new THREE.Group();
+    const coat = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.24, 0.34, 0.78, 9),
+      new THREE.MeshStandardMaterial({ color: 0x172625, roughness: 0.78, metalness: 0.08 }),
+    );
+    coat.position.y = 0.78;
+    coat.castShadow = true;
+    const pack = new THREE.Mesh(
+      new THREE.BoxGeometry(0.38, 0.52, 0.22),
+      new THREE.MeshStandardMaterial({ color: 0x314541, roughness: 0.84 }),
+    );
+    pack.position.set(0, 0.78, 0.28);
+    pack.castShadow = true;
+    const head = new THREE.Mesh(
+      new THREE.SphereGeometry(0.205, 14, 12),
+      new THREE.MeshStandardMaterial({ color: 0x756c5b, roughness: 0.9 }),
+    );
+    head.position.y = 1.39;
+    const hood = new THREE.Mesh(
+      new THREE.SphereGeometry(0.235, 12, 10, 0, Math.PI * 2, 0, Math.PI * 0.58),
+      new THREE.MeshStandardMaterial({ color: 0x101a1c, roughness: 0.92 }),
+    );
+    hood.position.y = 1.43;
+    const scarf = new THREE.Mesh(
+      new THREE.TorusGeometry(0.2, 0.045, 8, 16),
+      new THREE.MeshStandardMaterial({ color: BAND_COLORS[state.selectedBand], emissive: BAND_COLORS[state.selectedBand], emissiveIntensity: 0.28 }),
+    );
+    scarf.position.y = 1.16;
+    scarf.rotation.x = Math.PI / 2;
+    player.add(coat, pack, head, hood, scarf);
+
+    const armGeo = new THREE.CapsuleGeometry(0.105, 0.48, 4, 8);
+    const legGeo = new THREE.CapsuleGeometry(0.12, 0.42, 4, 8);
+    const limbMat = new THREE.MeshStandardMaterial({ color: 0x49605a, roughness: 0.86 });
+    const bootMat = new THREE.MeshStandardMaterial({ color: 0x372f28, roughness: 0.94 });
+    for (const side of [-1, 1]) {
+      const arm = new THREE.Mesh(armGeo, limbMat);
+      arm.position.set(side * 0.42, 0.77, 0.01);
+      arm.rotation.z = side * -0.16;
+      arm.castShadow = true;
+      const leg = new THREE.Mesh(legGeo, limbMat);
+      leg.position.set(side * 0.15, 0.24, 0.01);
+      leg.castShadow = true;
+      const boot = new THREE.Mesh(new THREE.BoxGeometry(0.23, 0.13, 0.34), bootMat);
+      boot.position.set(side * 0.15, 0.07, -0.055);
+      boot.castShadow = true;
+      player.add(arm, leg, boot);
+    }
+    player.position.copy(this.playerVisualPosition);
+    player.rotation.y = this.playerFacing;
+    this.dynamicGroup.add(player);
+    this.playerActor = player;
 
     // Fungal relay nodes
     const capGeo = new THREE.CylinderGeometry(0.24, 0.14, 0.16, 7);
@@ -465,18 +576,19 @@ export class RelayScene {
     const motion = this.reducedMotion ? 0.1 : 1;
     const ease = 1 - Math.exp(-dt * 5.5);
     this.focus.lerp(this.desiredFocus, ease);
-    this.orbit.radius = THREE.MathUtils.damp(this.orbit.radius, this.desiredOrbit.radius, 7, dt);
-    this.orbit.phi = THREE.MathUtils.damp(this.orbit.phi, this.desiredOrbit.phi, 7, dt);
-    this.orbit.theta = THREE.MathUtils.damp(this.orbit.theta, this.desiredOrbit.theta, 7, dt);
-    this.applyCameraOrbit();
+    this.yaw += Math.atan2(Math.sin(this.desiredYaw - this.yaw), Math.cos(this.desiredYaw - this.yaw)) * ease;
+    this.pitch = THREE.MathUtils.damp(this.pitch, this.desiredPitch, 7, dt);
+    this.applyChaseView();
     if (this.playerActor) {
       this.playerVisualPosition.lerp(this.playerTarget, 1 - Math.exp(-dt * 12));
+      const moving = this.playerVisualPosition.distanceToSquared(this.playerTarget) > 0.002;
+      const stride = moving ? 1 : 0.12;
       this.playerActor.position.set(
         this.playerVisualPosition.x,
-        Math.sin(this.elapsed * 2.8) * 0.035 * motion,
+        Math.sin(this.elapsed * 9) * 0.025 * stride * motion,
         this.playerVisualPosition.z,
       );
-      this.playerActor.rotation.y = Math.sin(this.elapsed * 0.72) * 0.12 * motion;
+      this.playerActor.rotation.y = this.playerFacing;
     }
     for (let i = 0; i < this.sentinelActors.length; i++) {
       const actor = this.sentinelActors[i];
@@ -491,7 +603,7 @@ export class RelayScene {
     const phases = this.particleCloud?.geometry.getAttribute('phase') as THREE.BufferAttribute | undefined;
     if (positions && phases) {
       for (let i = 0; i < positions.count; i++) {
-        positions.setY(i, 1.1 + ((i * 17 + this.elapsed * (0.3 + (i % 5) * 0.08)) % 9));
+        positions.setY(i, 0.28 + ((i * 17 + this.elapsed * (0.3 + (i % 5) * 0.08)) % 2.25));
         positions.setX(i, positions.getX(i) + Math.sin(this.elapsed * 0.2 + phases.getX(i)) * 0.0007 * motion);
       }
       positions.needsUpdate = true;

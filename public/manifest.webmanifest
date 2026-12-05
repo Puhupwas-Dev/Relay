@@ -1,0 +1,15 @@
+{
+  "id": "./",
+  "name": "Relay: Echoes in the Mycelium",
+  "short_name": "Relay",
+  "description": "An atmospheric acoustic stealth puzzle in an explorable 3D world.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "landscape",
+  "background_color": "#071019",
+  "theme_color": "#071019",
+  "icons": [
+    { "src": "./icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}

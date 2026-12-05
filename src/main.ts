@@ -16,6 +16,11 @@ const viewport = document.createElement('div');
 viewport.className = 'viewport';
 root.appendChild(viewport);
 
+const reticle = document.createElement('div');
+reticle.className = 'reticle';
+reticle.setAttribute('aria-hidden', 'true');
+viewport.appendChild(reticle);
+
 const hud = document.createElement('div');
 hud.className = 'hud';
 viewport.appendChild(hud);
@@ -36,6 +41,30 @@ viewport.appendChild(touchPad);
 
 const scene = new RelayScene(viewport);
 const synth = new AcousticSynth();
+synth.muted = localStorage.getItem('relay-muted') === 'true';
+
+interface InstallPromptEvent extends Event {
+  prompt: () => Promise<void>;
+  userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>;
+}
+let installPrompt: InstallPromptEvent | null = null;
+window.addEventListener('beforeinstallprompt', (event) => {
+  event.preventDefault();
+  installPrompt = event as InstallPromptEvent;
+  renderHud();
+});
+window.addEventListener('appinstalled', () => {
+  installPrompt = null;
+  notice = 'Relay is installed. Your campaign is saved on this device.';
+  renderHud();
+});
+if ('serviceWorker' in navigator && import.meta.env.PROD) {
+  window.addEventListener('load', () => {
+    void navigator.serviceWorker.register('./sw.js').catch((error: unknown) => {
+      console.warn('Relay offline support could not start.', error);
+    });
+  });
+}
 
 const ALL_CHAMBERS: LevelDefinition[] = [
   ...CHAMBERS,
@@ -79,6 +108,11 @@ function dispatch(action: PlayerAction): void {
     localStorage.setItem(key, JSON.stringify(progress));
   }
   renderHud();
+}
+
+function moveRelative(direction: 'forward' | 'back' | 'left' | 'right'): void {
+  const vector = scene.relativeMove(direction);
+  dispatch({ type: 'move', dx: vector.x, dz: vector.z });
 }
 
 function setBand(band: Band): void {
@@ -133,6 +167,7 @@ function renderHud(): void {
       <span>Noise ${state.noiseSpent}/${state.noiseBudget} (${quietFlag})</span>
       <span>Band: ${state.selectedBand}</span>
       <span>Chamber ${chamberIndex + 1} / ${ALL_CHAMBERS.length}</span>
+      <span class="view-hint">Click scene, then move mouse to look · Esc releases</span>
     </div>
   `;
 
@@ -194,6 +229,7 @@ function renderHud(): void {
       synth.muted ? 'Unmute' : 'Mute',
       () => {
         synth.muted = !synth.muted;
+        localStorage.setItem('relay-muted', String(synth.muted));
         renderHud();
       },
     ],
@@ -205,27 +241,43 @@ function renderHud(): void {
     btn.onclick = handler;
     controls.appendChild(btn);
   }
+  if (installPrompt) {
+    const install = document.createElement('button');
+    install.textContent = 'Install Relay';
+    install.onclick = async () => {
+      const prompt = installPrompt;
+      if (!prompt) return;
+      await prompt.prompt();
+      await prompt.userChoice;
+      installPrompt = null;
+      renderHud();
+    };
+    controls.appendChild(install);
+  }
 
   touchPad.innerHTML = '';
-  const moves: [string, string, number, number][] = [
-    ['up', '↑', 0, -1], ['left', '←', -1, 0], ['down', '↓', 0, 1], ['right', '→', 1, 0],
+  const moves: [string, string, 'forward' | 'back' | 'left' | 'right'][] = [
+    ['up', '↑', 'forward'], ['left', '←', 'left'], ['down', '↓', 'back'], ['right', '→', 'right'],
   ];
-  for (const [direction, label, dx, dz] of moves) {
+  for (const [direction, label, movement] of moves) {
     const button = document.createElement('button');
     button.className = `touch-${direction}`;
     button.textContent = label;
     button.setAttribute('aria-label', `Move ${direction}`);
-    button.onpointerdown = (event) => { event.preventDefault(); dispatch({ type: 'move', dx, dz }); };
+    button.onpointerdown = (event) => {
+      event.preventDefault();
+      moveRelative(movement);
+    };
     touchPad.appendChild(button);
   }
 }
 
 window.addEventListener('keydown', (e) => {
   const key = e.key.toLowerCase();
-  if (key === 'w' || e.key === 'ArrowUp') dispatch({ type: 'move', dx: 0, dz: -1 });
-  else if (key === 's' || e.key === 'ArrowDown') dispatch({ type: 'move', dx: 0, dz: 1 });
-  else if (key === 'a' || e.key === 'ArrowLeft') dispatch({ type: 'move', dx: -1, dz: 0 });
-  else if (key === 'd' || e.key === 'ArrowRight') dispatch({ type: 'move', dx: 1, dz: 0 });
+  if (key === 'w' || e.key === 'ArrowUp') moveRelative('forward');
+  else if (key === 's' || e.key === 'ArrowDown') moveRelative('back');
+  else if (key === 'a' || e.key === 'ArrowLeft') moveRelative('left');
+  else if (key === 'd' || e.key === 'ArrowRight') moveRelative('right');
   else if (key === '.') dispatch({ type: 'wait' });
   else if (key === ' ') {
     e.preventDefault();
@@ -247,6 +299,7 @@ window.addEventListener('keydown', (e) => {
 
 viewport.addEventListener('click', (e) => {
   if ((e.target as HTMLElement).tagName === 'BUTTON') return;
+  if (scene.consumeLookActivation()) return;
   if (scene.consumeCameraGesture()) return;
   const tile = scene.pickTile(e.clientX, e.clientY);
   if (!tile) return;
