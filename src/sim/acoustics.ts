@@ -25,7 +25,7 @@ export function tileAt(tiles: TileKind[][], x: number, z: number): TileKind {
 
 export function isWalkable(tiles: TileKind[][], x: number, z: number): boolean {
   const t = tileAt(tiles, x, z);
-  return t === 'floor' || t === 'moss' || t === 'exit';
+  return t === 'floor' || t === 'moss' || t === 'crystal' || t === 'exit';
 }
 
 export function hasLineOfSound(tiles: TileKind[][], a: GridPos, b: GridPos): boolean {
@@ -89,15 +89,23 @@ function findWallBounce(
   return null;
 }
 
+export function effectiveRange(
+  tiles: TileKind[][],
+  origin: GridPos,
+  band: Band,
+): number {
+  const standing = tileAt(tiles, origin.x, origin.z);
+  const terrainDelta = standing === 'moss' ? -1 : standing === 'crystal' ? 1 : 0;
+  return Math.max(1, BAND_RANGE[band] + terrainDelta);
+}
+
 export function propagateSound(
   tiles: TileKind[][],
   relays: RelayNode[],
   origin: GridPos,
   band: Band,
 ): { events: AcousticEvent[]; triggeredRelayIds: string[] } {
-  const standingTile = tileAt(tiles, origin.x, origin.z);
-  const dampened = standingTile === 'moss' ? 1 : 0;
-  const range = Math.max(1, BAND_RANGE[band] - dampened);
+  const range = effectiveRange(tiles, origin, band);
 
   const events: AcousticEvent[] = [
     {
@@ -130,12 +138,18 @@ export function propagateSound(
   const queue: { relay: RelayNode; path: string[]; energy: number }[] = [];
 
   for (const relay of relays) {
-    if (relay.cooldown > 0 || relay.accepts !== band) continue;
+    if (relay.cooldown > 0 || relay.overload >= 2 || relay.accepts !== band) {
+      continue;
+    }
     const dist = manhattan(origin, relay);
     if (dist <= range && hasLineOfSound(tiles, origin, relay)) {
       visited.add(relay.id);
       triggeredRelayIds.push(relay.id);
-      queue.push({ relay, path: [relay.id], energy: BAND_RANGE[relay.emits] });
+      queue.push({
+        relay,
+        path: [relay.id],
+        energy: effectiveRange(tiles, relay, relay.emits),
+      });
     }
   }
 
@@ -153,14 +167,14 @@ export function propagateSound(
     for (const nextId of current.relay.links) {
       if (visited.has(nextId)) continue;
       const next = relayMap.get(nextId);
-      if (!next || next.cooldown > 0) continue;
+      if (!next || next.cooldown > 0 || next.overload >= 2) continue;
       if (next.accepts !== current.relay.emits) continue;
       visited.add(next.id);
       triggeredRelayIds.push(next.id);
       queue.push({
         relay: next,
         path: [...current.path, next.id],
-        energy: BAND_RANGE[next.emits],
+        energy: effectiveRange(tiles, next, next.emits),
       });
     }
   }

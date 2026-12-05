@@ -1,6 +1,8 @@
 export type Band = 'low' | 'mid' | 'high';
 
-export type TileKind = 'void' | 'floor' | 'wall' | 'moss' | 'exit';
+export type TileKind = 'void' | 'floor' | 'wall' | 'moss' | 'crystal' | 'exit';
+
+export type HearingProfile = 'all' | Band;
 
 export interface GridPos {
   x: number;
@@ -15,6 +17,17 @@ export interface RelayNode {
   emits: Band;
   links: string[];
   cooldown: number;
+  overload: number;
+  rewriteLinksTo?: string[];
+}
+
+export interface AcousticDoor {
+  id: string;
+  x: number;
+  z: number;
+  relayId: string;
+  band: Band;
+  open: boolean;
 }
 
 export type SentinelMode = 'patrol' | 'investigate' | 'alert';
@@ -24,10 +37,13 @@ export interface Sentinel {
   x: number;
   z: number;
   facing: GridPos;
+  hearing: HearingProfile;
   patrol: GridPos[];
   patrolIndex: number;
   mode: SentinelMode;
   target: GridPos | null;
+  memory: GridPos[];
+  suspicion: Record<string, number>;
   waitTurns: number;
 }
 
@@ -55,13 +71,16 @@ export interface LevelDefinition {
   id: string;
   name: string;
   parTurns: number;
+  noiseBudget: number;
   width: number;
   height: number;
   rows: string[];
   playerStart: GridPos;
-  relays: Omit<RelayNode, 'cooldown'>[];
+  relays: Omit<RelayNode, 'cooldown' | 'overload'>[];
+  doors?: Omit<AcousticDoor, 'open'>[];
   sentinels: {
     id: string;
+    hearing?: HearingProfile;
     patrol: GridPos[];
     facing?: GridPos;
   }[];
@@ -84,6 +103,8 @@ export interface GameState {
   levelId: string;
   levelName: string;
   parTurns: number;
+  noiseBudget: number;
+  noiseSpent: number;
   width: number;
   height: number;
   tiles: TileKind[][];
@@ -92,6 +113,7 @@ export interface GameState {
   turn: number;
   status: PlayStatus;
   relays: RelayNode[];
+  doors: AcousticDoor[];
   sentinels: Sentinel[];
   lastEvents: AcousticEvent[];
   activeRelays: string[];

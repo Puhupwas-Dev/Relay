@@ -7,6 +7,7 @@ import {
 } from './acoustics.ts';
 import { nextStepToward } from './pathfinding.ts';
 import type {
+  AcousticDoor,
   AcousticEvent,
   Band,
   GameState,
@@ -22,8 +23,13 @@ const CHAR_TO_TILE: Record<string, TileKind> = {
   '.': 'floor',
   '#': 'wall',
   '~': 'moss',
+  '*': 'crystal',
   'E': 'exit',
 };
+
+function posKey(p: GridPos): string {
+  return `${p.x},${p.z}`;
+}
 
 export function parseRows(rows: string[], width: number, height: number): TileKind[][] {
   const grid: TileKind[][] = [];
@@ -40,6 +46,17 @@ export function parseRows(rows: string[], width: number, height: number): TileKi
 
 export function createInitialState(level: LevelDefinition): GameState {
   const tiles = parseRows(level.rows, level.width, level.height);
+  const doors: AcousticDoor[] = (level.doors ?? []).map((d) => ({
+    ...d,
+    open: false,
+  }));
+
+  for (const door of doors) {
+    if (door.z >= 0 && door.z < tiles.length && door.x >= 0 && door.x < tiles[0].length) {
+      tiles[door.z][door.x] = 'wall';
+    }
+  }
+
   const sentinels: Sentinel[] = level.sentinels.map((s) => {
     const start = s.patrol[0];
     const next = s.patrol[1] ?? start;
@@ -52,10 +69,13 @@ export function createInitialState(level: LevelDefinition): GameState {
       x: start.x,
       z: start.z,
       facing: facing.x === 0 && facing.z === 0 ? { x: 1, z: 0 } : facing,
+      hearing: s.hearing ?? 'all',
       patrol: s.patrol.map((p) => ({ ...p })),
       patrolIndex: 0,
       mode: 'patrol',
       target: null,
+      memory: [],
+      suspicion: {},
       waitTurns: 0,
     };
   });
@@ -64,6 +84,8 @@ export function createInitialState(level: LevelDefinition): GameState {
     levelId: level.id,
     levelName: level.name,
     parTurns: level.parTurns,
+    noiseBudget: level.noiseBudget,
+    noiseSpent: 0,
     width: level.width,
     height: level.height,
     tiles,
@@ -74,8 +96,11 @@ export function createInitialState(level: LevelDefinition): GameState {
     relays: level.relays.map((r) => ({
       ...r,
       links: [...r.links],
+      rewriteLinksTo: r.rewriteLinksTo ? [...r.rewriteLinksTo] : undefined,
       cooldown: 0,
+      overload: 0,
     })),
+    doors,
     sentinels,
     lastEvents: [],
     activeRelays: [],
@@ -86,13 +111,21 @@ export function createInitialState(level: LevelDefinition): GameState {
 export function cloneState(state: GameState): GameState {
   return {
     ...state,
+    tiles: state.tiles.map((row) => [...row]),
     player: { ...state.player },
-    relays: state.relays.map((r) => ({ ...r, links: [...r.links] })),
+    relays: state.relays.map((r) => ({
+      ...r,
+      links: [...r.links],
+      rewriteLinksTo: r.rewriteLinksTo ? [...r.rewriteLinksTo] : undefined,
+    })),
+    doors: state.doors.map((d) => ({ ...d })),
     sentinels: state.sentinels.map((s) => ({
       ...s,
       facing: { ...s.facing },
       patrol: s.patrol.map((p) => ({ ...p })),
       target: s.target ? { ...s.target } : null,
+      memory: s.memory.map((m) => ({ ...m })),
+      suspicion: { ...s.suspicion },
     })),
     lastEvents: state.lastEvents.map((e) => ({
       ...e,
@@ -129,13 +162,17 @@ function pickHeardTarget(
   let bestTarget: GridPos | null = null;
 
   for (const ev of events) {
+    if (sentinel.hearing !== 'all' && sentinel.hearing !== ev.band) continue;
     const dist = manhattan(sentinel, ev.arrival);
     if (dist > ev.intensity) continue;
     if (!hasLineOfSound(tiles, sentinel, ev.arrival) && ev.viaRelayIds.length === 0) {
       continue;
     }
+    const repeats = sentinel.suspicion[posKey(ev.arrival)] ?? 0;
+    if (repeats >= 3) continue;
+
     const relayBonus = ev.viaRelayIds.length > 0 ? 3 : 0;
-    const score = ev.intensity - dist + relayBonus;
+    const score = ev.intensity - dist + relayBonus - repeats;
     if (score > bestScore) {
       bestScore = score;
       bestTarget = { ...ev.arrival };
@@ -172,7 +209,14 @@ export function stepGame(state: GameState, action: PlayerAction): GameState {
 
   const next = cloneState(state);
   for (const relay of next.relays) {
-    if (relay.cooldown > 0) relay.cooldown -= 1;
+    if (relay.cooldown > 0) {
+      relay.cooldown -= 1;
+      if (relay.cooldown === 0 && relay.overload >= 2) {
+        relay.overload = 0;
+      }
+    } else if (relay.overload > 0) {
+      relay.overload -= 1;
+    }
   }
 
   let soundOrigin: GridPos | null = null;
@@ -215,6 +259,7 @@ export function stepGame(state: GameState, action: PlayerAction): GameState {
   }
 
   if (soundOrigin && soundBand) {
+    next.noiseSpent += 1;
     const { events, triggeredRelayIds } = propagateSound(
       next.tiles,
       next.relays,
@@ -223,9 +268,26 @@ export function stepGame(state: GameState, action: PlayerAction): GameState {
     );
     next.lastEvents = events;
     next.activeRelays = triggeredRelayIds;
+
     for (const relay of next.relays) {
-      if (triggeredRelayIds.includes(relay.id)) {
-        relay.cooldown = 1;
+      if (!triggeredRelayIds.includes(relay.id)) continue;
+      relay.overload += 1;
+      relay.cooldown = relay.overload >= 2 ? 3 : 1;
+      if (relay.rewriteLinksTo) {
+        const prev = relay.links;
+        relay.links = relay.rewriteLinksTo;
+        relay.rewriteLinksTo = prev;
+      }
+    }
+
+    for (const door of next.doors) {
+      if (door.open) continue;
+      const matched = events.some(
+        (ev) => ev.viaRelayIds.includes(door.relayId) && ev.band === door.band,
+      );
+      if (matched) {
+        door.open = true;
+        next.tiles[door.z][door.x] = 'floor';
       }
     }
   } else {
@@ -233,9 +295,16 @@ export function stepGame(state: GameState, action: PlayerAction): GameState {
     next.activeRelays = [];
   }
 
+  const alertedPositions: GridPos[] = [];
+
   for (const sentinel of next.sentinels) {
     const heard = pickHeardTarget(next.tiles, sentinel, next.lastEvents);
     if (heard) {
+      const k = posKey(heard);
+      sentinel.suspicion[k] = (sentinel.suspicion[k] ?? 0) + 1;
+      if (sentinel.target) {
+        sentinel.memory = [sentinel.target, ...sentinel.memory].slice(0, 2);
+      }
       sentinel.mode = 'investigate';
       sentinel.target = heard;
       sentinel.waitTurns = 2;
@@ -245,8 +314,10 @@ export function stepGame(state: GameState, action: PlayerAction): GameState {
       if (sentinel.x === sentinel.target.x && sentinel.z === sentinel.target.z) {
         sentinel.waitTurns -= 1;
         if (sentinel.waitTurns <= 0) {
-          sentinel.mode = 'patrol';
-          sentinel.target = null;
+          const recalled = sentinel.memory.shift() ?? null;
+          sentinel.target = recalled;
+          if (!recalled) sentinel.mode = 'patrol';
+          else sentinel.waitTurns = 1;
         }
       } else {
         moveSentinelToward(next.tiles, sentinel, sentinel.target);
@@ -265,6 +336,19 @@ export function stepGame(state: GameState, action: PlayerAction): GameState {
     ) {
       sentinel.mode = 'alert';
       next.status = 'caught';
+      alertedPositions.push({ x: sentinel.x, z: sentinel.z });
+    }
+  }
+
+  if (alertedPositions.length > 0) {
+    for (const sentinel of next.sentinels) {
+      if (sentinel.mode === 'alert') continue;
+      const nearby = alertedPositions.find((p) => manhattan(sentinel, p) <= 4);
+      if (nearby) {
+        sentinel.mode = 'investigate';
+        sentinel.target = { ...nearby };
+        sentinel.waitTurns = 2;
+      }
     }
   }
 
