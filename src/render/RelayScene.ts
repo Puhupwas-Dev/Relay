@@ -90,6 +90,12 @@ export class RelayScene {
       roughness: 0.95,
       metalness: 0.02,
     });
+    const crystalMat = new THREE.MeshStandardMaterial({
+      color: 0x385e88,
+      emissive: 0x143354,
+      roughness: 0.25,
+      metalness: 0.45,
+    });
     const exitMat = new THREE.MeshStandardMaterial({
       color: 0x3be8d0,
       emissive: 0x146d64,
@@ -101,12 +107,14 @@ export class RelayScene {
       metalness: 0.05,
     });
 
+    const doorCoords = new Set(state.doors.map((d) => `${d.x},${d.z}`));
+
     for (let z = 0; z < state.height; z++) {
       for (let x = 0; x < state.width; x++) {
         const kind = state.tiles[z][x];
         if (kind === 'void') continue;
 
-        if (kind === 'wall') {
+        if (kind === 'wall' && !doorCoords.has(`${x},${z}`)) {
           const wall = new THREE.Mesh(wallGeo, wallMat);
           wall.position.set(x, 0.59, z);
           this.boardGroup.add(wall);
@@ -114,7 +122,13 @@ export class RelayScene {
         }
 
         const mat =
-          kind === 'moss' ? mossMat : kind === 'exit' ? exitMat : floorMat;
+          kind === 'moss'
+            ? mossMat
+            : kind === 'crystal'
+              ? crystalMat
+              : kind === 'exit'
+                ? exitMat
+                : floorMat;
         const tile = new THREE.Mesh(tileGeo, mat);
         tile.position.set(x, -0.11, z);
         tile.userData = { gridX: x, gridZ: z };
@@ -122,7 +136,12 @@ export class RelayScene {
         this.floorMeshes.push(tile);
       }
     }
+  }
 
+  public syncState(state: GameState): void {
+    this.dynamicGroup.clear();
+
+    // Dynamic relay links (reflects growing network rewrites)
     const relayById = new Map(state.relays.map((r) => [r.id, r]));
     for (const relay of state.relays) {
       for (const linkId of relay.links) {
@@ -138,13 +157,26 @@ export class RelayScene {
           transparent: true,
           opacity: 0.65,
         });
-        this.boardGroup.add(new THREE.Line(lineGeo, lineMat));
+        this.dynamicGroup.add(new THREE.Line(lineGeo, lineMat));
       }
     }
-  }
 
-  public syncState(state: GameState): void {
-    this.dynamicGroup.clear();
+    // Sound-powered doors
+    const doorGeo = new THREE.BoxGeometry(0.9, 1.05, 0.9);
+    for (const door of state.doors) {
+      if (door.open) continue;
+      const mesh = new THREE.Mesh(
+        doorGeo,
+        new THREE.MeshStandardMaterial({
+          color: BAND_COLORS[door.band],
+          emissive: BAND_COLORS[door.band],
+          emissiveIntensity: 0.25,
+          roughness: 0.4,
+        }),
+      );
+      mesh.position.set(door.x, 0.52, door.z);
+      this.dynamicGroup.add(mesh);
+    }
 
     // Player silhouette
     const playerGroup = new THREE.Group();
@@ -171,13 +203,14 @@ export class RelayScene {
     const stemGeo = new THREE.CylinderGeometry(0.06, 0.08, 0.18, 6);
     for (const relay of state.relays) {
       const lit = state.activeRelays.includes(relay.id);
-      const color = BAND_COLORS[relay.accepts];
+      const overloaded = relay.overload >= 2;
+      const color = overloaded ? 0x5c6773 : BAND_COLORS[relay.accepts];
       const cap = new THREE.Mesh(
         capGeo,
         new THREE.MeshStandardMaterial({
           color,
           emissive: color,
-          emissiveIntensity: lit ? 1.15 : 0.45,
+          emissiveIntensity: overloaded ? 0.08 : lit ? 1.15 : 0.45,
           roughness: 0.35,
         }),
       );
@@ -231,7 +264,6 @@ export class RelayScene {
       this.dynamicGroup.add(cone);
     }
 
-    // Spawn echo rings for latest acoustic events
     for (const ev of state.lastEvents) {
       this.rings.push({
         id: this.nextRingId++,

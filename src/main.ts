@@ -1,7 +1,7 @@
 import './style.css';
 import { AcousticSynth } from './audio/synth.ts';
 import { CHAMBERS } from './levels/chambers.ts';
-import { generateChamber } from './levels/generator.ts';
+import { dailySeed, generateChamber } from './levels/generator.ts';
 import { RelayScene } from './render/RelayScene.ts';
 import { canTossTo, createInitialState, stepGame } from './sim/engine.ts';
 import { parseReplay, serializeReplay, verifyReplay } from './sim/replay.ts';
@@ -34,7 +34,7 @@ const synth = new AcousticSynth();
 
 const ALL_CHAMBERS: LevelDefinition[] = [
   ...CHAMBERS,
-  generateChamber(104729, CHAMBERS.length + 1),
+  generateChamber(dailySeed(), CHAMBERS.length + 1),
   generateChamber(224737, CHAMBERS.length + 2),
 ];
 
@@ -112,11 +112,14 @@ function loadReplayPrompt(): void {
 }
 
 function renderHud(): void {
+  const quietFlag =
+    state.noiseSpent <= state.noiseBudget ? 'Quiet OK' : 'Over noise budget';
   hud.innerHTML = `
     <div class="pill">
       <strong>Relay</strong>
       <span>${state.levelName}</span>
-      <span>Turn ${state.turn} / Par ${state.parTurns}</span>
+      <span>Turn ${state.turn}/${state.parTurns}</span>
+      <span>Noise ${state.noiseSpent}/${state.noiseBudget} (${quietFlag})</span>
       <span>Band: ${state.selectedBand}</span>
     </div>
   `;
@@ -126,7 +129,7 @@ function renderHud(): void {
     banner.textContent = notice;
   } else if (state.status === 'won') {
     banner.hidden = false;
-    banner.textContent = `Chamber cleared in ${state.turn} turns. Press N for next.`;
+    banner.textContent = `Chamber cleared in ${state.turn} turns (${quietFlag}). Press N for next.`;
   } else if (state.status === 'caught') {
     banner.hidden = false;
     banner.textContent = 'Detected by sentinel. Press Z to undo or R to reset.';
