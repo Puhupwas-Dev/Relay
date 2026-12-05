@@ -13,6 +13,10 @@ let failed = false;
 
 for (const chamber of suite) {
   const state = createInitialState(chamber);
+  if (chamber.rows.length !== chamber.height || chamber.rows.some((row) => row.length !== chamber.width)) {
+    console.error(`${chamber.id}: grid rows do not match declared dimensions`);
+    failed = true;
+  }
   if (!isWalkable(state.tiles, state.player.x, state.player.z)) {
     console.error(`${chamber.id}: invalid player start`);
     failed = true;
@@ -30,6 +34,10 @@ for (const chamber of suite) {
   }
 
   const relayIds = new Set(state.relays.map((r) => r.id));
+  if (relayIds.size !== state.relays.length) {
+    console.error(`${chamber.id}: duplicate relay ids`);
+    failed = true;
+  }
   for (const relay of state.relays) {
     if (!isWalkable(state.tiles, relay.x, relay.z)) {
       console.error(`${chamber.id}: relay ${relay.id} on blocked tile`);
@@ -48,6 +56,10 @@ for (const chamber of suite) {
       console.error(`${chamber.id}: door ${door.id} references missing relay ${door.relayId}`);
       failed = true;
     }
+    if (door.x < 0 || door.x >= state.width || door.z < 0 || door.z >= state.height) {
+      console.error(`${chamber.id}: door ${door.id} is outside the grid`);
+      failed = true;
+    }
   }
 
   for (const s of state.sentinels) {
@@ -55,6 +67,33 @@ for (const chamber of suite) {
       console.error(`${chamber.id}: sentinel ${s.id} on blocked tile`);
       failed = true;
     }
+    if (s.patrol.length === 0 || s.patrol.some((point) => !isWalkable(state.tiles, point.x, point.z))) {
+      console.error(`${chamber.id}: sentinel ${s.id} has an invalid patrol waypoint`);
+      failed = true;
+    }
+  }
+
+  // Treat sound-opened doors as traversable when checking whether any exit
+  // can be reached from the spawn, so gated chambers are not rejected.
+  const openableDoor = new Set(state.doors.map((door) => `${door.x},${door.z}`));
+  const queue = [{ x: state.player.x, z: state.player.z }];
+  const visited = new Set<string>();
+  let reachableExit = false;
+  while (queue.length) {
+    const point = queue.shift()!;
+    const key = `${point.x},${point.z}`;
+    if (visited.has(key)) continue;
+    visited.add(key);
+    if (state.tiles[point.z]?.[point.x] === 'exit') reachableExit = true;
+    for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const x = point.x + dx;
+      const z = point.z + dz;
+      if (isWalkable(state.tiles, x, z) || openableDoor.has(`${x},${z}`)) queue.push({ x, z });
+    }
+  }
+  if (!reachableExit) {
+    console.error(`${chamber.id}: no exit is reachable even with doors open`);
+    failed = true;
   }
 }
 

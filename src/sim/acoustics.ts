@@ -25,7 +25,7 @@ export function tileAt(tiles: TileKind[][], x: number, z: number): TileKind {
 
 export function isWalkable(tiles: TileKind[][], x: number, z: number): boolean {
   const t = tileAt(tiles, x, z);
-  return t === 'floor' || t === 'moss' || t === 'crystal' || t === 'exit';
+  return t === 'floor' || t === 'moss' || t === 'crystal' || t === 'water' || t === 'exit';
 }
 
 export function hasLineOfSound(tiles: TileKind[][], a: GridPos, b: GridPos): boolean {
@@ -95,7 +95,7 @@ export function effectiveRange(
   band: Band,
 ): number {
   const standing = tileAt(tiles, origin.x, origin.z);
-  const terrainDelta = standing === 'moss' ? -1 : standing === 'crystal' ? 1 : 0;
+  const terrainDelta = standing === 'moss' ? -1 : standing === 'crystal' ? 1 : standing === 'water' ? 2 : 0;
   return Math.max(1, BAND_RANGE[band] + terrainDelta);
 }
 
@@ -117,6 +117,41 @@ export function propagateSound(
       reflected: false,
     },
   ];
+
+  // Connected pools carry echoes around corners and can deliver a quiet pulse
+  // to a distant listener even when the direct path is blocked by stone.
+  const poolQueue: { x: number; z: number; distance: number }[] = [];
+  const poolVisited = new Set<string>();
+  for (const dir of [{ x: 1, z: 0 }, { x: -1, z: 0 }, { x: 0, z: 1 }, { x: 0, z: -1 }]) {
+    const x = origin.x + dir.x;
+    const z = origin.z + dir.z;
+    if (tileAt(tiles, x, z) === 'water') poolQueue.push({ x, z, distance: 1 });
+  }
+  while (poolQueue.length) {
+    const current = poolQueue.shift()!;
+    const key = `${current.x},${current.z}`;
+    if (poolVisited.has(key)) continue;
+    poolVisited.add(key);
+    const intensity = Math.max(1, range - Math.floor(current.distance / 2));
+    events.push({ origin, arrival: { x: current.x, z: current.z }, band, intensity, viaRelayIds: [], reflected: false });
+    for (const dir of [{ x: 1, z: 0 }, { x: -1, z: 0 }, { x: 0, z: 1 }, { x: 0, z: -1 }]) {
+      const x = current.x + dir.x;
+      const z = current.z + dir.z;
+      const neighbor = tileAt(tiles, x, z);
+      if (neighbor === 'water' && !poolVisited.has(`${x},${z}`)) {
+        poolQueue.push({ x, z, distance: current.distance + 1 });
+      } else if (neighbor !== 'wall' && neighbor !== 'void' && neighbor !== 'water') {
+        events.push({
+          origin,
+          arrival: { x, z },
+          band,
+          intensity: Math.max(1, intensity - 1),
+          viaRelayIds: [],
+          reflected: false,
+        });
+      }
+    }
+  }
 
   const bounce = findWallBounce(tiles, origin, band);
   if (bounce) {

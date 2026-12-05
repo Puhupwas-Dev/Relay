@@ -1,6 +1,6 @@
 export type Band = 'low' | 'mid' | 'high';
 
-export type TileKind = 'void' | 'floor' | 'wall' | 'moss' | 'crystal' | 'exit';
+export type TileKind = 'void' | 'floor' | 'wall' | 'moss' | 'crystal' | 'water' | 'exit';
 
 export type HearingProfile = 'all' | Band;
 

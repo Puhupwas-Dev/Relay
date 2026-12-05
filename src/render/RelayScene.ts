@@ -32,6 +32,9 @@ export class RelayScene {
   private particleMaterial?: THREE.PointsMaterial;
   private elapsed = 0;
   private playerActor?: THREE.Group;
+  private playerVisualPosition = new THREE.Vector3();
+  private playerTarget = new THREE.Vector3();
+  private hasPlayerVisualPosition = false;
   private sentinelActors: THREE.Object3D[] = [];
   private relayActors: THREE.Object3D[] = [];
   private reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -204,6 +207,7 @@ export class RelayScene {
     this.floorMeshes = [];
 
     this.center.set((state.width - 1) / 2, 0, (state.height - 1) / 2);
+    this.hasPlayerVisualPosition = false;
     this.focus.set(state.player.x, 0, state.player.z);
     this.desiredFocus.copy(this.focus);
     this.desiredOrbit.radius = Math.max(state.width, state.height) * 1.42;
@@ -231,6 +235,15 @@ export class RelayScene {
       emissive: 0x143354,
       roughness: 0.25,
       metalness: 0.45,
+    });
+    const waterMat = new THREE.MeshStandardMaterial({
+      color: 0x155b71,
+      emissive: 0x073847,
+      emissiveIntensity: 0.65,
+      roughness: 0.2,
+      metalness: 0.52,
+      transparent: true,
+      opacity: 0.88,
     });
     const exitMat = new THREE.MeshStandardMaterial({
       color: 0x3be8d0,
@@ -264,6 +277,8 @@ export class RelayScene {
             ? mossMat
             : kind === 'crystal'
               ? crystalMat
+              : kind === 'water'
+                ? waterMat
               : kind === 'exit'
                 ? exitMat
                 : floorMat;
@@ -338,7 +353,12 @@ export class RelayScene {
     );
     hood.position.y = 0.72;
     playerGroup.add(cloak, hood);
-    playerGroup.position.set(state.player.x, 0, state.player.z);
+    this.playerTarget.set(state.player.x, 0, state.player.z);
+    if (!this.hasPlayerVisualPosition) {
+      this.playerVisualPosition.copy(this.playerTarget);
+      this.hasPlayerVisualPosition = true;
+    }
+    playerGroup.position.copy(this.playerVisualPosition);
     this.dynamicGroup.add(playerGroup);
     this.playerActor = playerGroup;
 
@@ -450,7 +470,12 @@ export class RelayScene {
     this.orbit.theta = THREE.MathUtils.damp(this.orbit.theta, this.desiredOrbit.theta, 7, dt);
     this.applyCameraOrbit();
     if (this.playerActor) {
-      this.playerActor.position.y = Math.sin(this.elapsed * 2.8) * 0.035 * motion;
+      this.playerVisualPosition.lerp(this.playerTarget, 1 - Math.exp(-dt * 12));
+      this.playerActor.position.set(
+        this.playerVisualPosition.x,
+        Math.sin(this.elapsed * 2.8) * 0.035 * motion,
+        this.playerVisualPosition.z,
+      );
       this.playerActor.rotation.y = Math.sin(this.elapsed * 0.72) * 0.12 * motion;
     }
     for (let i = 0; i < this.sentinelActors.length; i++) {

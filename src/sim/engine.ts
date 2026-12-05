@@ -24,6 +24,7 @@ const CHAR_TO_TILE: Record<string, TileKind> = {
   '#': 'wall',
   '~': 'moss',
   '*': 'crystal',
+  ',': 'water',
   'E': 'exit',
 };
 
