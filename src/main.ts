@@ -29,6 +29,11 @@ const controls = document.createElement('div');
 controls.className = 'controls';
 viewport.appendChild(controls);
 
+const touchPad = document.createElement('div');
+touchPad.className = 'touch-pad';
+touchPad.setAttribute('aria-label', 'Touch movement controls');
+viewport.appendChild(touchPad);
+
 const scene = new RelayScene(viewport);
 const synth = new AcousticSynth();
 
@@ -66,6 +71,12 @@ function dispatch(action: PlayerAction): void {
   }
   if (state.status === 'won' || state.status === 'caught') {
     synth.playOutcome(state.status);
+  }
+  if (state.status === 'won') {
+    const key = 'relay-campaign-v1';
+    const progress = JSON.parse(localStorage.getItem(key) ?? '{}') as Record<string, number>;
+    progress[state.levelId] = Math.min(progress[state.levelId] ?? Infinity, state.turn);
+    localStorage.setItem(key, JSON.stringify(progress));
   }
   renderHud();
 }
@@ -121,6 +132,7 @@ function renderHud(): void {
       <span>Turn ${state.turn}/${state.parTurns}</span>
       <span>Noise ${state.noiseSpent}/${state.noiseBudget} (${quietFlag})</span>
       <span>Band: ${state.selectedBand}</span>
+      <span>Chamber ${chamberIndex + 1} / ${ALL_CHAMBERS.length}</span>
     </div>
   `;
 
@@ -138,6 +150,20 @@ function renderHud(): void {
   }
 
   controls.innerHTML = '';
+  const selector = document.createElement('select');
+  selector.className = 'level-select';
+  selector.setAttribute('aria-label', 'Select chamber');
+  ALL_CHAMBERS.forEach((chamber, index) => {
+    const option = document.createElement('option');
+    option.value = String(index);
+    const best = (JSON.parse(localStorage.getItem('relay-campaign-v1') ?? '{}') as Record<string, number>)[chamber.id];
+    option.textContent = `${best ? '✓ ' : ''}${chamber.name}${best ? ` · best ${best}` : ''}`;
+    option.selected = index === chamberIndex;
+    selector.appendChild(option);
+  });
+  selector.onchange = () => loadChamber(Number(selector.value));
+  controls.appendChild(selector);
+
   const bands: Band[] = ['low', 'mid', 'high'];
   for (const band of bands) {
     const btn = document.createElement('button');
@@ -179,6 +205,19 @@ function renderHud(): void {
     btn.onclick = handler;
     controls.appendChild(btn);
   }
+
+  touchPad.innerHTML = '';
+  const moves: [string, string, number, number][] = [
+    ['up', '↑', 0, -1], ['left', '←', -1, 0], ['down', '↓', 0, 1], ['right', '→', 1, 0],
+  ];
+  for (const [direction, label, dx, dz] of moves) {
+    const button = document.createElement('button');
+    button.className = `touch-${direction}`;
+    button.textContent = label;
+    button.setAttribute('aria-label', `Move ${direction}`);
+    button.onpointerdown = (event) => { event.preventDefault(); dispatch({ type: 'move', dx, dz }); };
+    touchPad.appendChild(button);
+  }
 }
 
 window.addEventListener('keydown', (e) => {
@@ -208,6 +247,7 @@ window.addEventListener('keydown', (e) => {
 
 viewport.addEventListener('click', (e) => {
   if ((e.target as HTMLElement).tagName === 'BUTTON') return;
+  if (scene.consumeCameraGesture()) return;
   const tile = scene.pickTile(e.clientX, e.clientY);
   if (!tile) return;
   if (canTossTo(state, tile)) {
