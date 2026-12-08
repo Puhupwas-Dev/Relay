@@ -56,12 +56,23 @@ export function editDraftCell(level: LevelDefinition, x: number, z: number, tool
 
 export function validateDraftLevel(level: LevelDefinition): string[] {
   const errors: string[] = [];
-  if (!level.name.trim()) errors.push('Give your chamber a name.');
-  if (level.rows.length !== level.height || level.rows.some((row) => row.length !== level.width)) errors.push('The grid dimensions do not match.');
+  if (!level || typeof level !== 'object') return ['The puzzle data is invalid.'];
+  if (typeof level.name !== 'string' || !level.name.trim()) errors.push('Give your chamber a name.');
+  if (!Number.isInteger(level.width) || !Number.isInteger(level.height) || level.width < 3 || level.height < 3 || level.width > 32 || level.height > 32) {
+    return [...errors, 'Grid dimensions must be between 3 and 32 tiles.'];
+  }
+  if (!Array.isArray(level.rows) || level.rows.length !== level.height || level.rows.some((row) => typeof row !== 'string' || row.length !== level.width)) {
+    return [...errors, 'The grid dimensions do not match.'];
+  }
+  if (!Array.isArray(level.relays) || level.relays.length > 16 || !Array.isArray(level.sentinels) || level.sentinels.length > 8) {
+    return [...errors, 'Puzzle entity limits were exceeded.'];
+  }
+  if (!Number.isFinite(level.parTurns) || level.parTurns < 1 || !Number.isFinite(level.noiseBudget) || level.noiseBudget < 0) errors.push('Turn par and noise budget must be valid non-negative numbers.');
+  if (level.rows.some((row) => [...row].some((cell) => !'#.~*,E'.includes(cell)))) errors.push('The grid contains an unknown tile.');
   const exits = level.rows.flatMap((row) => [...row].filter((cell) => cell === 'E')).length;
   if (exits !== 1) errors.push('Place exactly one exit tile.');
   const tile = (x: number, z: number) => level.rows[z]?.[x] ?? ' ';
-  if (!WALKABLE.has(tile(level.playerStart.x, level.playerStart.z))) errors.push('Place the player on a walkable tile.');
+  if (!level.playerStart || !Number.isInteger(level.playerStart.x) || !Number.isInteger(level.playerStart.z) || !WALKABLE.has(tile(level.playerStart.x, level.playerStart.z))) errors.push('Place the player on a walkable tile.');
   if (level.relays.some((relay) => !WALKABLE.has(tile(relay.x, relay.z)))) errors.push('Every relay must be on a walkable tile.');
   if (level.sentinels.some((sentinel) => sentinel.patrol.some((point) => !WALKABLE.has(tile(point.x, point.z))))) errors.push('Every sentinel patrol point must be on a walkable tile.');
   return errors;
@@ -75,6 +86,7 @@ export function encodePuzzleFragment(level: LevelDefinition): string {
 }
 
 export function decodePuzzleFragment(hash: string): LevelDefinition | null {
+  if (hash.length > 20_000) return null;
   const match = /^#puzzle=([A-Za-z0-9_-]+)$/u.exec(hash);
   if (!match) return null;
   try {

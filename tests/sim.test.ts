@@ -57,3 +57,9 @@ test('shared puzzle links round-trip Unicode chamber names', () => {
   assert.equal(decoded?.id, 'custom-workshop');
   assert.equal(decodePuzzleFragment('#puzzle=broken'), null);
 });
+
+test('shared puzzle decoder rejects oversized grids and payloads', () => {
+  const draft = createDraftLevel();
+  assert.equal(decodePuzzleFragment(encodePuzzleFragment({ ...draft, width: 500, height: 500 })), null);
+  assert.equal(decodePuzzleFragment(`#puzzle=${'A'.repeat(20_001)}`), null);
+});

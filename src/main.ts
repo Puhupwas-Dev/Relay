@@ -16,6 +16,10 @@ if (!root) {
   throw new Error('Missing #app container');
 }
 
+function escapeHtml(value: string): string {
+  return value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;').replaceAll("'", '&#39;');
+}
+
 const viewport = document.createElement('div');
 viewport.className = 'viewport';
 root.appendChild(viewport);
@@ -154,7 +158,7 @@ function drawEditor(): void {
     ['water', 'Water'], ['exit', 'Exit'], ['player', 'Player'], ['relay', 'Relay'], ['sentinel', 'Sentinel'],
   ];
   editorPanel.innerHTML = `<div class="editor-heading"><div><span>PUZZLE WORKSHOP</span><h2 id="editor-title">Build a chamber</h2></div><button data-editor="close" aria-label="Close workshop">×</button></div>
-    <label class="editor-name">Chamber name <input id="editor-name" maxlength="48" value="${draftLevel.name.replaceAll('"', '&quot;')}" /></label>
+    <label class="editor-name">Chamber name <input id="editor-name" maxlength="48" value="${escapeHtml(draftLevel.name)}" /></label>
     <p class="editor-help">Choose a brush, then tap a tile. Place a player, one relay, a sentinel patrol, and exactly one exit.</p>
     <div class="editor-tools">${tools.map(([id, label]) => `<button data-tool="${id}" class="${activeEditorTool === id ? 'active' : ''}">${label}</button>`).join('')}</div>
     <div class="editor-grid" style="--editor-columns:${draftLevel.width}">${draftLevel.rows.map((row, z) => [...row].map((cell, x) => {
@@ -250,7 +254,7 @@ function loadChamber(idx: number): void {
   chapterCardOpen = true;
   const story = storyForChamber(state.levelId, state.levelName);
   chapterCard.innerHTML = `<span>FIELD RECORD · CHAMBER ${String(chamberIndex + 1).padStart(2, '0')}</span>
-    <h2>${story.title}</h2><p>${story.logline}</p><strong>OBJECTIVE</strong><p>${story.objective}</p>
+    <h2>${escapeHtml(story.title)}</h2><p>${escapeHtml(story.logline)}</p><strong>OBJECTIVE</strong><p>${escapeHtml(story.objective)}</p>
     <button class="active" aria-label="Dismiss field record">Enter chamber</button>`;
   chapterCard.querySelector('button')?.addEventListener('click', () => {
     chapterCardOpen = false;
@@ -347,7 +351,7 @@ function renderHud(): void {
   hud.innerHTML = `
     <div class="pill">
       <strong>Relay</strong>
-      <span>${state.levelName}</span>
+      <span>${escapeHtml(state.levelName)}</span>
       <span>Turn ${state.turn}/${state.parTurns}</span>
       <span>Noise ${state.noiseSpent}/${state.noiseBudget} (${quietFlag})</span>
       <span>Band: ${state.selectedBand}</span>
