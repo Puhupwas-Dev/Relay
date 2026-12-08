@@ -7,7 +7,7 @@ import { createDraftLevel, decodePuzzleFragment, editDraftCell, encodePuzzleFrag
 import type { EditorTool } from './levels/editor.ts';
 import { RelayScene } from './render/RelayScene.ts';
 import { canTossTo, createInitialState, stepGame } from './sim/engine.ts';
-import { parseReplay, serializeReplay, verifyReplay } from './sim/replay.ts';
+import { parseReplay, ReplayTimeline, serializeReplay } from './sim/replay.ts';
 import { gradeClear } from './sim/scoring.ts';
 import { availableChallengeCount, earnedChallenges, evaluateChallenges } from './sim/challenges.ts';
 import type { Band, GameState, LevelDefinition, PlayerAction } from './sim/types.ts';
@@ -65,6 +65,13 @@ const challengePanel = document.createElement('aside');
 challengePanel.className = 'challenge-panel';
 challengePanel.hidden = true;
 viewport.appendChild(challengePanel);
+
+const replayPanel = document.createElement('aside');
+replayPanel.className = 'replay-panel';
+replayPanel.hidden = true;
+replayPanel.setAttribute('role', 'dialog');
+replayPanel.setAttribute('aria-label', 'Replay theatre');
+viewport.appendChild(replayPanel);
 
 const tutorialSteps = [
   { title: 'Listen to the chamber', text: 'Your goal is the glowing exit. The sentinel patrols and reacts to sounds it can hear.' },
@@ -151,6 +158,8 @@ let chamberIndex = 0;
 let state: GameState = createInitialState(ALL_CHAMBERS[chamberIndex]);
 let history: GameState[] = [];
 let notice = '';
+let replayTimeline: ReplayTimeline | null = null;
+let replayTimer: number | null = null;
 let activeEditorTool: EditorTool = 'wall';
 const editorPanel = document.createElement('section');
 editorPanel.className = 'editor-card';
@@ -255,7 +264,84 @@ settingsPanel.querySelector<HTMLInputElement>('#camera-distance')?.addEventListe
   settingsPanel.querySelector('label[for="camera-distance"] output')!.textContent = viewSettings.distance.toFixed(1);
 });
 
+function stopReplayTheatre(close = true): void {
+  if (replayTimer !== null) window.clearInterval(replayTimer);
+  replayTimer = null;
+  if (close) {
+    replayTimeline = null;
+    replayPanel.hidden = true;
+  }
+}
+
+function seekReplayFrame(index: number): void {
+  if (!replayTimeline) return;
+  state = replayTimeline.seek(index);
+  history = [];
+  scene.syncState(state);
+  notice = `Replay frame ${replayTimeline.index}/${replayTimeline.total}${state.status === 'won' ? ' · chamber cleared' : state.status === 'caught' ? ' · detected' : ''}.`;
+  renderHud();
+}
+
+function startReplayTheatre(level: LevelDefinition, actions: PlayerAction[]): void {
+  stopReplayTheatre();
+  replayTimeline = new ReplayTimeline(level, actions);
+  state = replayTimeline.state;
+  history = [];
+  scene.buildBoard(state);
+  scene.syncState(state);
+  replayPanel.hidden = false;
+  notice = `Replay ready · ${actions.length} actions.`;
+  renderHud();
+}
+
+function renderReplayTheatre(): void {
+  if (!replayTimeline) {
+    replayPanel.hidden = true;
+    return;
+  }
+  replayPanel.hidden = false;
+  const timeline = replayTimeline;
+  const finished = timeline.index >= timeline.total;
+  replayPanel.innerHTML = `<div class="replay-heading"><div><span>REPLAY THEATRE</span><h2>${escapeHtml(timeline.level.name)}</h2></div><button data-replay-close aria-label="Close replay">×</button></div>
+    <p>Inspect every move and echo from this deterministic run.</p>
+    <label class="replay-range">Action <output>${timeline.index}</output> / ${timeline.total}<input data-replay-range type="range" min="0" max="${timeline.total}" value="${timeline.index}" aria-label="Replay action frame" /></label>
+    <div class="replay-controls"><button data-replay-prev ${timeline.index === 0 ? 'disabled' : ''}>◀ Back</button><button class="active" data-replay-play>${replayTimer === null ? (finished ? '↺ Replay' : '▶ Play') : 'Ⅱ Pause'}</button><button data-replay-next ${finished ? 'disabled' : ''}>Next ▶</button></div>
+    <small>Frame ${timeline.index} of ${timeline.total} · ${state.status}</small>`;
+  replayPanel.querySelector<HTMLButtonElement>('[data-replay-close]')?.addEventListener('click', () => {
+    stopReplayTheatre();
+    notice = 'Replay theatre closed.';
+    renderHud();
+  });
+  replayPanel.querySelector<HTMLInputElement>('[data-replay-range]')?.addEventListener('change', (event) => {
+    seekReplayFrame(Number((event.currentTarget as HTMLInputElement).value));
+  });
+  replayPanel.querySelector<HTMLButtonElement>('[data-replay-prev]')?.addEventListener('click', () => seekReplayFrame(timeline.index - 1));
+  replayPanel.querySelector<HTMLButtonElement>('[data-replay-next]')?.addEventListener('click', () => seekReplayFrame(timeline.index + 1));
+  replayPanel.querySelector<HTMLButtonElement>('[data-replay-play]')?.addEventListener('click', () => {
+    if (replayTimer !== null) {
+      stopReplayTheatre(false);
+      renderHud();
+      return;
+    }
+    if (timeline.index >= timeline.total) seekReplayFrame(0);
+    replayTimer = window.setInterval(() => {
+      if (!replayTimeline || replayTimeline.index >= replayTimeline.total) {
+        stopReplayTheatre(false);
+        renderHud();
+        return;
+      }
+      seekReplayFrame(replayTimeline.index + 1);
+      if (replayTimeline.index >= replayTimeline.total) {
+        stopReplayTheatre(false);
+        renderHud();
+      }
+    }, 520);
+    renderHud();
+  });
+}
+
 function loadChamber(idx: number, showFieldRecord = true): void {
+  stopReplayTheatre();
   chamberIndex = (idx + ALL_CHAMBERS.length) % ALL_CHAMBERS.length;
   state = createInitialState(ALL_CHAMBERS[chamberIndex]);
   history = [];
@@ -277,6 +363,7 @@ function loadChamber(idx: number, showFieldRecord = true): void {
 }
 
 function dispatch(action: PlayerAction): void {
+  if (replayTimeline) return;
   const next = stepGame(state, action);
   if (next === state) return;
   const foundFragment = next.collectedRelics.length > state.collectedRelics.length;
@@ -339,6 +426,7 @@ function moveRelative(direction: 'forward' | 'back' | 'left' | 'right'): void {
 }
 
 function setBand(band: Band): void {
+  if (replayTimeline) return;
   state = { ...state, selectedBand: band };
   scene.syncState(state);
   renderHud();
@@ -356,23 +444,25 @@ function copyReplay(): void {
   renderHud();
 }
 
+function watchCurrentReplay(): void {
+  const level = ALL_CHAMBERS.find((chamber) => chamber.id === state.levelId) ?? draftLevel;
+  if (state.actions.length === 0) {
+    notice = 'Take at least one action before opening the replay theatre.';
+    renderHud();
+    return;
+  }
+  startReplayTheatre(level, state.actions);
+}
+
 function loadReplayPrompt(): void {
   const raw = window.prompt('Paste Relay replay JSON:');
   if (!raw) return;
   try {
     const parsed = parseReplay(raw);
-    const targetIdx = ALL_CHAMBERS.findIndex((c) => c.id === parsed.levelId);
-    const idx = targetIdx >= 0 ? targetIdx : chamberIndex;
-    chamberIndex = idx;
-    const result = verifyReplay(ALL_CHAMBERS[idx], parsed.actions);
-    state = result.finalState;
-    history = [];
-    scene.buildBoard(state);
-    scene.syncState(state);
-    notice = result.cleared
-      ? `Replay cleared in ${result.turns} turns.`
-      : `Replay ended at turn ${result.turns} (${state.status}).`;
-    renderHud();
+    const targetIdx = ALL_CHAMBERS.findIndex((chamber) => chamber.id === parsed.levelId);
+    const level = targetIdx >= 0 ? ALL_CHAMBERS[targetIdx] : { ...draftLevel, id: parsed.levelId };
+    if (targetIdx >= 0) loadChamber(targetIdx, false);
+    startReplayTheatre(level, parsed.actions);
   } catch (err) {
     notice = err instanceof Error ? err.message : 'Invalid replay';
     renderHud();
@@ -466,6 +556,7 @@ function renderHud(): void {
     ['Reset (R)', () => loadChamber(chamberIndex, false)],
     ['Next (N)', () => loadChamber(chamberIndex + 1)],
     ['Copy Replay', copyReplay],
+    ['Watch Replay', watchCurrentReplay],
     ['Load Replay', loadReplayPrompt],
     [
       synth.muted ? 'Unmute' : 'Mute',
@@ -484,6 +575,7 @@ function renderHud(): void {
     controls.appendChild(btn);
   }
   renderChallenges();
+  renderReplayTheatre();
   if (installPrompt) {
     const install = document.createElement('button');
     install.textContent = 'Install Relay';

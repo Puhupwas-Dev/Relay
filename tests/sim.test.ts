@@ -6,6 +6,7 @@ import { cloneState, createInitialState, runReplay, stepGame } from '../src/sim/
 import { gradeClear } from '../src/sim/scoring.ts';
 import { availableChallengeCount, earnedChallenges, evaluateChallenges } from '../src/sim/challenges.ts';
 import { tideAtTurn } from '../src/sim/tides.ts';
+import { parseReplay, ReplayTimeline } from '../src/sim/replay.ts';
 import { createDraftLevel, decodePuzzleFragment, editDraftCell, encodePuzzleFragment, validateDraftLevel } from '../src/levels/editor.ts';
 
 test('crystal amplifies and moss dampens effective range', () => {
@@ -282,4 +283,36 @@ test('chamber state updates its tide on the action turn and undo can restore it'
   state = stepGame(state, { type: 'wait' });
   assert.equal(state.tidePhase, 'rising');
   assert.equal(history[1].tidePhase, 'slack');
+});
+
+test('replay theatre seeks and steps within the run boundaries', () => {
+  const level = {
+    ...CHAMBERS[0],
+    id: 'test-replay-theatre',
+    width: 7,
+    height: 5,
+    rows: ['#######', '#.....#', '#.....#', '#....E#', '#######'],
+    playerStart: { x: 1, z: 1 },
+    relays: [],
+    sentinels: [],
+    doors: [],
+    relics: [],
+  };
+  const timeline = new ReplayTimeline(level, [
+    { type: 'move', dx: 1, dz: 0 },
+    { type: 'move', dx: 1, dz: 0 },
+    { type: 'wait' },
+  ]);
+  assert.equal(timeline.index, 0);
+  assert.equal(timeline.seek(2).player.x, 3);
+  assert.equal(timeline.step(-1).turn, 1);
+  assert.equal(timeline.step(-99).turn, 0);
+  assert.equal(timeline.seek(99).turn, 3);
+  assert.equal(timeline.seek(Number.NaN).turn, 3);
+});
+
+test('replay importer rejects invalid actions, oversized runs, and oversized payloads', () => {
+  assert.throws(() => parseReplay(JSON.stringify({ levelId: 'x', actions: [{ type: 'teleport' }] })), /actions are invalid/u);
+  assert.throws(() => parseReplay(JSON.stringify({ levelId: 'x', actions: Array(1_001).fill({ type: 'wait' }) })), /1,000 action limit/u);
+  assert.throws(() => parseReplay('x'.repeat(100_001)), /too large/u);
 });

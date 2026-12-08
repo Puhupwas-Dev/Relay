@@ -25,6 +25,8 @@ The first-run field guide introduces movement, sound bands, relays, sentinels, a
 | Wait / undo / reset | `.` / `Z` / `R` | On-screen buttons |
 | Change chamber | `N` / `P` | Chamber selector |
 
+Use **Watch Replay** to scrub and play the current run frame by frame. **Load Replay** opens a validated replay in the same theatre; imported files are limited to 1,000 actions.
+
 ## Campaign and stealth scoring
 
 The campaign has 12 authored chambers and two seeded drift chambers. Relays forward matching sound bands, some walls reflect mid and high echoes, moss dampens sound, crystal amplifies it, connected water pools carry echoes around corners, and the tidal basin cycles through four phases that change echo range. Brittle violet tiles collapse after an actor leaves, and sound-powered doors react to linked relays. Resonance fragments can be recovered for the field archive. Listener, relay warden, blind, and echo hunter sentinels use different hearing and sight rules; they patrol, investigate sound, remember recent decoys, and can alert nearby sentinels.
@@ -54,7 +56,7 @@ GitHub Actions runs all three checks on pushes to `main` and on pull requests.
 - TypeScript and Vite for the app and build.
 - Three.js for the real-time scene, third-person camera, character, sentinels, and echo effects.
 - Web Audio API for procedural sound feedback.
-- `src/sim/` contains deterministic acoustic propagation, sentinel behavior, pathfinding, replay, clear grading, and campaign challenge evaluation.
+- `src/sim/` contains deterministic acoustic propagation, sentinel behavior, pathfinding, replay timelines, clear grading, and campaign challenge evaluation.
 - `src/levels/` contains campaign chambers, seeded generation, field-record story text, and workshop editing/sharing.
 - `src/render/` contains the Three.js presentation and camera controls.
 
