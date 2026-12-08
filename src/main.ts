@@ -2,6 +2,7 @@ import './style.css';
 import { AcousticSynth } from './audio/synth.ts';
 import { CHAMBERS } from './levels/chambers.ts';
 import { dailySeed, generateChamber } from './levels/generator.ts';
+import { storyForChamber } from './levels/story.ts';
 import { RelayScene } from './render/RelayScene.ts';
 import { canTossTo, createInitialState, stepGame } from './sim/engine.ts';
 import { parseReplay, serializeReplay, verifyReplay } from './sim/replay.ts';
@@ -46,6 +47,12 @@ tutorial.setAttribute('role', 'dialog');
 tutorial.setAttribute('aria-labelledby', 'tutorial-title');
 tutorial.hidden = localStorage.getItem('relay-tutorial-seen') === 'true';
 viewport.appendChild(tutorial);
+
+const chapterCard = document.createElement('aside');
+chapterCard.className = 'chapter-card';
+chapterCard.hidden = true;
+viewport.appendChild(chapterCard);
+let chapterCardOpen = false;
 
 const tutorialSteps = [
   { title: 'Listen to the chamber', text: 'Your goal is the glowing exit. The sentinel patrols and reacts to sounds it can hear.' },
@@ -126,6 +133,15 @@ function loadChamber(idx: number): void {
   state = createInitialState(ALL_CHAMBERS[chamberIndex]);
   history = [];
   notice = '';
+  chapterCardOpen = true;
+  const story = storyForChamber(state.levelId, state.levelName);
+  chapterCard.innerHTML = `<span>FIELD RECORD · CHAMBER ${String(chamberIndex + 1).padStart(2, '0')}</span>
+    <h2>${story.title}</h2><p>${story.logline}</p><strong>OBJECTIVE</strong><p>${story.objective}</p>
+    <button class="active" aria-label="Dismiss field record">Enter chamber</button>`;
+  chapterCard.querySelector('button')?.addEventListener('click', () => {
+    chapterCardOpen = false;
+    chapterCard.hidden = true;
+  });
   scene.buildBoard(state);
   scene.syncState(state);
   renderHud();
@@ -210,6 +226,7 @@ function loadReplayPrompt(): void {
 }
 
 function renderHud(): void {
+  chapterCard.hidden = !chapterCardOpen;
   const quietFlag =
     state.noiseSpent <= state.noiseBudget ? 'Quiet OK' : 'Over noise budget';
   const grade = state.status === 'won' ? gradeClear(state) : null;

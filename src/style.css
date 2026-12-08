@@ -40,6 +40,12 @@ button.active { border-color: var(--mint); color: var(--mint); background: #1643
 .tutorial-card p { min-height: 56px; margin: 0; color: #bfd3d5; font-size: 14px; line-height: 1.65; }
 .tutorial-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 20px; }
 .tutorial-actions button:disabled { opacity: .4; cursor: default; }
+.chapter-card { position: absolute; z-index: 3; top: 108px; right: max(16px, env(safe-area-inset-right)); width: min(330px, calc(100vw - 32px)); padding: 16px 18px; border: 1px solid #8ee8d452; border-radius: 16px; background: #091a21e8; box-shadow: 0 15px 46px #02070b80; backdrop-filter: blur(17px); animation: arrival .28s ease-out both; }
+.chapter-card[hidden] { display: none; }
+.chapter-card > span, .chapter-card strong { color: var(--mint); font: 800 9px ui-monospace, monospace; letter-spacing: .14em; }
+.chapter-card h2 { margin: 9px 0 6px; font-size: 19px; }
+.chapter-card p { margin: 6px 0 12px; color: #bfd3d5; font-size: 12px; line-height: 1.55; }
+.chapter-card button { width: 100%; margin-top: 6px; }
 .touch-pad { display: none; position: absolute; right: max(18px, env(safe-area-inset-right)); bottom: calc(max(16px, env(safe-area-inset-bottom)) + 84px); width: 142px; height: 142px; grid-template: repeat(3, 1fr) / repeat(3, 1fr); gap: 4px; }
 .touch-pad button { min-height: 0; padding: 0; border-radius: 14px; background: #0a1a22c9; color: var(--mint); font-size: 22px; touch-action: manipulation; backdrop-filter: blur(10px); }
 .touch-up { grid-area: 1 / 2; } .touch-left { grid-area: 2 / 1; } .touch-down { grid-area: 2 / 2; } .touch-right { grid-area: 2 / 3; }
@@ -54,6 +60,7 @@ button.active { border-color: var(--mint); color: var(--mint); background: #1643
   .banner { top: auto; bottom: calc(max(12px, env(safe-area-inset-bottom)) + 250px); left: 10px; right: 10px; max-width: none; }
   .tutorial-card { padding: 19px; border-radius: 17px; }
   .tutorial-card p { font-size: 13px; }
+  .chapter-card { top: 96px; right: 8px; padding: 12px 14px; width: min(290px, calc(100vw - 16px)); }
 }
 @media (max-width: 390px) {
   .controls { gap: 4px; }
