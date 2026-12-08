@@ -5,6 +5,7 @@ import { CHAMBERS } from '../src/levels/chambers.ts';
 import { cloneState, createInitialState, runReplay, stepGame } from '../src/sim/engine.ts';
 import { gradeClear } from '../src/sim/scoring.ts';
 import { availableChallengeCount, earnedChallenges, evaluateChallenges } from '../src/sim/challenges.ts';
+import { tideAtTurn } from '../src/sim/tides.ts';
 import { createDraftLevel, decodePuzzleFragment, editDraftCell, encodePuzzleFragment, validateDraftLevel } from '../src/levels/editor.ts';
 
 test('crystal amplifies and moss dampens effective range', () => {
@@ -250,4 +251,35 @@ test('relay wardens ignore direct sounds and investigate forwarded echoes', () =
   const routed = stepGame(createInitialState(level), { type: 'pulse', band: 'mid' });
   assert.ok(routed.activatedRelayIds.includes('r1'));
   assert.deepEqual(routed.sentinels[0].target, { x: 3, z: 2 });
+});
+
+test('tidal cycle advances through four repeatable phases', () => {
+  assert.deepEqual([0, 3, 6, 9, 12].map((turn) => tideAtTurn(12, turn)), ['slack', 'rising', 'flood', 'falling', 'slack']);
+  assert.equal(tideAtTurn(null, 8), 'still');
+  assert.equal(tideAtTurn(10, 3), 'still');
+});
+
+test('flood phases carry stronger echoes than slack water', () => {
+  const chamber = CHAMBERS.find((item) => item.id === 'chamber-09');
+  assert.ok(chamber);
+  const state = createInitialState(chamber);
+  const basinTile = { x: 3, z: 1 };
+  assert.equal(effectiveRange(state.tiles, basinTile, 'mid', 'slack'), 6);
+  assert.equal(effectiveRange(state.tiles, basinTile, 'mid', 'rising'), 8);
+  assert.equal(effectiveRange(state.tiles, basinTile, 'mid', 'flood'), 9);
+  assert.equal(effectiveRange(state.tiles, basinTile, 'mid', 'falling'), 8);
+});
+
+test('chamber state updates its tide on the action turn and undo can restore it', () => {
+  const chamber = CHAMBERS.find((item) => item.id === 'chamber-09');
+  assert.ok(chamber);
+  let state = createInitialState({ ...chamber, sentinels: [] });
+  const history = [state];
+  state = stepGame(state, { type: 'wait' });
+  history.push(state);
+  state = stepGame(state, { type: 'wait' });
+  history.push(state);
+  state = stepGame(state, { type: 'wait' });
+  assert.equal(state.tidePhase, 'rising');
+  assert.equal(history[1].tidePhase, 'slack');
 });

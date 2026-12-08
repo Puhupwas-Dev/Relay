@@ -13,6 +13,10 @@ let failed = false;
 
 for (const chamber of suite) {
   const state = createInitialState(chamber);
+  if (chamber.tideCycle !== undefined && (!Number.isInteger(chamber.tideCycle) || chamber.tideCycle < 4 || chamber.tideCycle % 4 !== 0)) {
+    console.error(`${chamber.id}: tide cycle must be a positive multiple of four`);
+    failed = true;
+  }
   if (chamber.rows.length !== chamber.height || chamber.rows.some((row) => row.length !== chamber.width)) {
     console.error(`${chamber.id}: grid rows do not match declared dimensions`);
     failed = true;

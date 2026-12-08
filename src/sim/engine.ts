@@ -6,6 +6,7 @@ import {
   tileAt,
 } from './acoustics.ts';
 import { nextStepToward } from './pathfinding.ts';
+import { tideAtTurn } from './tides.ts';
 import type {
   AcousticDoor,
   AcousticEvent,
@@ -113,6 +114,8 @@ export function createInitialState(level: LevelDefinition): GameState {
       .filter((point) => point.x === level.playerStart.x && point.z === level.playerStart.z)
       .map(posKey),
     activatedRelayIds: [],
+    tideCycle: level.tideCycle ?? null,
+    tidePhase: tideAtTurn(level.tideCycle, 0),
   };
 }
 
@@ -146,6 +149,8 @@ export function cloneState(state: GameState): GameState {
     relics: state.relics.map((point) => ({ ...point })),
     collectedRelics: [...state.collectedRelics],
     activatedRelayIds: [...state.activatedRelayIds],
+    tideCycle: state.tideCycle,
+    tidePhase: state.tidePhase,
   };
 }
 
@@ -274,6 +279,7 @@ export function stepGame(state: GameState, action: PlayerAction): GameState {
   }
 
   next.turn += 1;
+  next.tidePhase = tideAtTurn(next.tideCycle, next.turn);
   next.actions.push(action);
 
   if (tileAt(next.tiles, next.player.x, next.player.z) === 'exit') {
@@ -290,6 +296,7 @@ export function stepGame(state: GameState, action: PlayerAction): GameState {
       next.relays,
       soundOrigin,
       soundBand,
+      next.tidePhase,
     );
     next.lastEvents = events;
     next.activeRelays = triggeredRelayIds;

@@ -79,6 +79,7 @@ export function validateDraftLevel(level: LevelDefinition): string[] {
   if (level.relics !== undefined && (!Array.isArray(level.relics) || level.relics.length > 16)) errors.push('A chamber can hold up to 16 resonance fragments.');
   const relics = Array.isArray(level.relics) ? level.relics : [];
   if (!Number.isFinite(level.parTurns) || level.parTurns < 1 || !Number.isFinite(level.noiseBudget) || level.noiseBudget < 0) errors.push('Turn par and noise budget must be valid non-negative numbers.');
+  if (level.tideCycle !== undefined && (!Number.isInteger(level.tideCycle) || level.tideCycle < 4 || level.tideCycle > 120 || level.tideCycle % 4 !== 0)) errors.push('A tide cycle must be a multiple of four turns from 4 to 120.');
   if (level.rows.some((row) => [...row].some((cell) => !'#.~*,^E'.includes(cell)))) errors.push('The grid contains an unknown tile.');
   const exits = level.rows.flatMap((row) => [...row].filter((cell) => cell === 'E')).length;
   if (exits !== 1) errors.push('Place exactly one exit tile.');

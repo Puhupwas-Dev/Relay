@@ -13,7 +13,7 @@ export const CHAMBER_STORY: Record<string, ChamberStory> = {
   'chamber-06': { title: 'The deep choir', logline: 'Several sentinels listen to different parts of the same song.', objective: 'Route the signal without drawing both listeners toward you.' },
   'chamber-07': { title: 'The sealed gate', logline: 'A locked root door hums with a frequency it recognizes.', objective: 'Wake the linked relay with the matching high band to open the way.' },
   'chamber-08': { title: 'A growing network', logline: 'The mycelium is rearranging its own connections.', objective: 'Follow the new relay route and activate the sound-powered door.' },
-  'chamber-09': { title: 'The tidal choir', logline: 'A slow underground tide carries low notes through the basin.', objective: 'Use the water channels and listen for the relay response.' },
+  'chamber-09': { title: 'The tidal choir', logline: 'A slow underground tide carries low notes farther as the basin floods.', objective: 'Watch the tide phase. Slack water shortens echoes, while a rising or flooded basin sends them farther through the channels.' },
   'chamber-10': { title: 'Switchback', logline: 'The flooded passage turns back on itself beneath the roots.', objective: 'Read the patrol and route each band through the wet corridor.' },
   'chamber-11': { title: 'The listening basin', logline: 'At the heart of the forest, every echo returns changed.', objective: 'Combine the learned bands, water paths, and door relay to escape.' },
   'chamber-12': { title: 'The shiverwalk', logline: 'Violet plates crack under every passing foot and vanish behind the listener.', objective: 'Choose a route across the brittle shelf, recover the field fragments, then leave no path for the patrol to follow.' },

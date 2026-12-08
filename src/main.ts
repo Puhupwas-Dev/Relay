@@ -391,6 +391,7 @@ function renderHud(): void {
       <span>Turn ${state.turn}/${state.parTurns}</span>
       <span>Noise ${state.noiseSpent}/${state.noiseBudget} (${quietFlag})</span>
       <span>Fragments ${state.collectedRelics.length}/${state.relics.length}</span>
+      ${state.tideCycle ? `<span>Tide: ${state.tidePhase}</span>` : ''}
       <span>Band: ${state.selectedBand}</span>
       <span>Chamber ${chamberIndex + 1} / ${ALL_CHAMBERS.length}</span>
       <span class="view-hint">Click scene, then move mouse to look · Esc releases</span>

@@ -1,4 +1,5 @@
 export type Band = 'low' | 'mid' | 'high';
+import type { TidePhase } from './tides.ts';
 
 export type TileKind = 'void' | 'floor' | 'wall' | 'moss' | 'crystal' | 'water' | 'fragile' | 'exit';
 
@@ -88,6 +89,7 @@ export interface LevelDefinition {
     facing?: GridPos;
   }[];
   relics?: GridPos[];
+  tideCycle?: number;
 }
 
 export type PlayStatus = 'playing' | 'won' | 'caught';
@@ -125,4 +127,6 @@ export interface GameState {
   relics: GridPos[];
   collectedRelics: string[];
   activatedRelayIds: string[];
+  tideCycle: number | null;
+  tidePhase: TidePhase;
 }

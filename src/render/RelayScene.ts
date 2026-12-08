@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { Band, EchoRing, GameState, GridPos } from '../sim/types.ts';
+import type { TidePhase } from '../sim/tides.ts';
 
 const BAND_COLORS: Record<Band, number> = {
   low: 0x6dd3ff,
@@ -16,6 +17,8 @@ export class RelayScene {
   private ringGroup = new THREE.Group();
   private raycaster = new THREE.Raycaster();
   private floorMeshes: THREE.Mesh[] = [];
+  private waterMeshes: THREE.Mesh[] = [];
+  private tidePhase: TidePhase = 'still';
   private rings: EchoRing[] = [];
   private nextRingId = 1;
   private focus = new THREE.Vector3(1, 0, 1);
@@ -273,6 +276,7 @@ export class RelayScene {
   public buildBoard(state: GameState): void {
     this.boardGroup.clear();
     this.floorMeshes = [];
+    this.waterMeshes = [];
     this.wallMeshes = [];
 
     this.hasPlayerVisualPosition = false;
@@ -391,11 +395,13 @@ export class RelayScene {
         tile.userData = { gridX: x, gridZ: z, tileKind: kind, collapsing: false };
         this.boardGroup.add(tile);
         this.floorMeshes.push(tile);
+        if (kind === 'water') this.waterMeshes.push(tile);
       }
     }
   }
 
   public syncState(state: GameState): void {
+    this.tidePhase = state.tidePhase;
     for (const mesh of this.floorMeshes) {
       const { gridX, gridZ, tileKind } = mesh.userData as { gridX: number; gridZ: number; tileKind: string };
       if (tileKind !== 'fragile') continue;
@@ -640,6 +646,11 @@ export class RelayScene {
 
   public render(dt: number): void {
     this.elapsed += dt;
+    const tideOffset = this.tidePhase === 'flood' ? 0.045 : this.tidePhase === 'slack' ? -0.025 : this.tidePhase === 'still' ? 0 : 0.012;
+    this.waterMeshes.forEach((mesh, index) => {
+      mesh.position.y = -0.11 + tideOffset + Math.sin(this.elapsed * 2.2 + index * 0.8) * 0.018;
+      mesh.scale.y = 1 + (this.tidePhase === 'flood' ? 0.16 : 0);
+    });
     this.relicActors.forEach((actor, index) => {
       actor.rotation.y += dt * (index % 2 === 0 ? 1.4 : -0.55);
       if (index % 2 === 0) actor.position.y = Number(actor.userData.baseY) + Math.sin(this.elapsed * 2.4 + index) * 0.075;

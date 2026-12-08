@@ -372,6 +372,7 @@ export const CHAMBERS: LevelDefinition[] = [
     noiseBudget: 13,
     width: 12,
     height: 8,
+    tideCycle: 12,
     rows: [
       '############',
       '#..,,....#.#',

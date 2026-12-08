@@ -5,6 +5,7 @@ import type {
   RelayNode,
   TileKind,
 } from './types.ts';
+import { tideEchoBonus, type TidePhase } from './tides.ts';
 
 export const BAND_RANGE: Record<Band, number> = {
   low: 3,
@@ -93,9 +94,10 @@ export function effectiveRange(
   tiles: TileKind[][],
   origin: GridPos,
   band: Band,
+  tide: TidePhase = 'still',
 ): number {
   const standing = tileAt(tiles, origin.x, origin.z);
-  const terrainDelta = standing === 'moss' ? -1 : standing === 'crystal' ? 1 : standing === 'water' ? 2 : standing === 'fragile' ? 1 : 0;
+  const terrainDelta = standing === 'moss' ? -1 : standing === 'crystal' ? 1 : standing === 'water' ? 2 + tideEchoBonus(tide) : standing === 'fragile' ? 1 : 0;
   return Math.max(1, BAND_RANGE[band] + terrainDelta);
 }
 
@@ -104,8 +106,9 @@ export function propagateSound(
   relays: RelayNode[],
   origin: GridPos,
   band: Band,
+  tide: TidePhase = 'still',
 ): { events: AcousticEvent[]; triggeredRelayIds: string[] } {
-  const range = effectiveRange(tiles, origin, band);
+  const range = effectiveRange(tiles, origin, band, tide);
 
   const events: AcousticEvent[] = [
     {
@@ -183,7 +186,7 @@ export function propagateSound(
       queue.push({
         relay,
         path: [relay.id],
-        energy: effectiveRange(tiles, relay, relay.emits),
+        energy: effectiveRange(tiles, relay, relay.emits, tide),
       });
     }
   }
@@ -209,7 +212,7 @@ export function propagateSound(
       queue.push({
         relay: next,
         path: [...current.path, next.id],
-        energy: effectiveRange(tiles, next, next.emits),
+        energy: effectiveRange(tiles, next, next.emits, tide),
       });
     }
   }
