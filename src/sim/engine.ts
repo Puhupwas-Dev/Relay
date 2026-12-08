@@ -94,6 +94,7 @@ export function createInitialState(level: LevelDefinition): GameState {
     height: level.height,
     tiles,
     player: { ...level.playerStart },
+    playerCrouched: false,
     selectedBand: 'mid',
     turn: 0,
     status: 'playing',
@@ -124,6 +125,7 @@ export function cloneState(state: GameState): GameState {
     ...state,
     tiles: state.tiles.map((row) => [...row]),
     player: { ...state.player },
+    playerCrouched: state.playerCrouched,
     relays: state.relays.map((r) => ({
       ...r,
       links: [...r.links],
@@ -158,13 +160,15 @@ function sentinelSeesPlayer(
   tiles: TileKind[][],
   sentinel: Sentinel,
   player: GridPos,
+  playerCrouched: boolean,
 ): boolean {
   if (sentinel.archetype === 'blind') return false;
   const dx = player.x - sentinel.x;
   const dz = player.z - sentinel.z;
   const dist = Math.abs(dx) + Math.abs(dz);
   if (dist === 0) return true;
-  if (dist > (sentinel.archetype === 'hunter' ? 5 : 3)) return false;
+  const visionRange = sentinel.archetype === 'hunter' ? (playerCrouched ? 2 : 5) : (playerCrouched ? 1 : 3);
+  if (dist > visionRange) return false;
   const dot = dx * sentinel.facing.x + dz * sentinel.facing.z;
   if (dot <= 0) return false;
   return hasLineOfSound(tiles, sentinel, player);
@@ -260,7 +264,7 @@ export function stepGame(state: GameState, action: PlayerAction): GameState {
     if (tileAt(next.tiles, state.player.x, state.player.z) === 'fragile') {
       next.tiles[state.player.z][state.player.x] = 'void';
     }
-    if (tileAt(next.tiles, tx, tz) !== 'moss') {
+    if (tileAt(next.tiles, tx, tz) !== 'moss' && !next.playerCrouched) {
       soundOrigin = { x: tx, z: tz };
       soundBand = 'low';
     }
@@ -276,6 +280,8 @@ export function stepGame(state: GameState, action: PlayerAction): GameState {
     next.selectedBand = action.band;
     soundOrigin = target;
     soundBand = action.band;
+  } else if (action.type === 'crouch') {
+    next.playerCrouched = !next.playerCrouched;
   }
 
   next.turn += 1;
@@ -365,7 +371,7 @@ export function stepGame(state: GameState, action: PlayerAction): GameState {
 
     if (
       (sentinel.x === next.player.x && sentinel.z === next.player.z) ||
-      sentinelSeesPlayer(next.tiles, sentinel, next.player)
+      sentinelSeesPlayer(next.tiles, sentinel, next.player, next.playerCrouched)
     ) {
       sentinel.mode = 'alert';
       next.status = 'caught';

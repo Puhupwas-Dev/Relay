@@ -30,6 +30,7 @@ function isReplayAction(value: unknown): value is PlayerAction {
   const action = value as Record<string, unknown>;
   const bands = ['low', 'mid', 'high'];
   if (action.type === 'wait') return true;
+  if (action.type === 'crouch') return true;
   if (action.type === 'pulse') return bands.includes(String(action.band));
   if (action.type === 'move') {
     return Number.isInteger(action.dx) && Number.isInteger(action.dz) &&

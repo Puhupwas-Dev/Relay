@@ -96,6 +96,7 @@ export type PlayStatus = 'playing' | 'won' | 'caught';
 
 export type PlayerAction =
   | { type: 'move'; dx: number; dz: number }
+  | { type: 'crouch' }
   | { type: 'pulse'; band: Band }
   | { type: 'toss'; x: number; z: number; band: Band }
   | { type: 'wait' };
@@ -115,6 +116,7 @@ export interface GameState {
   height: number;
   tiles: TileKind[][];
   player: GridPos;
+  playerCrouched: boolean;
   selectedBand: Band;
   turn: number;
   status: PlayStatus;

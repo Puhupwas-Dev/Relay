@@ -11,7 +11,7 @@ npm install
 npm run dev
 ```
 
-The first-run field guide introduces movement, sound bands, relays, sentinels, and the exit objective. Use the **How to play** button to reopen it at any time.
+The first-run field guide introduces movement, sound bands, relays, sentinels, and the exit objective. Crouching costs a turn, silences footsteps, and shortens sentinel vision. Use the **How to play** button to reopen the guide at any time.
 
 | Action | Keyboard / pointer | Touch |
 | --- | --- | --- |
@@ -21,6 +21,7 @@ The first-run field guide introduces movement, sound bands, relays, sentinels, a
 | Adjust look sensitivity and camera distance | Settings panel | Settings panel |
 | Select low / mid / high echo | `1` / `2` / `3` | Band buttons |
 | Emit a pulse | `Space` | Pulse button |
+| Crouch / stand | `C` | On-screen button |
 | Toss an echo | Click a reachable floor tile | Tap a reachable tile |
 | Wait / undo / reset | `.` / `Z` / `R` | On-screen buttons |
 | Change chamber | `N` / `P` | Chamber selector |

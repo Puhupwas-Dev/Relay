@@ -316,3 +316,50 @@ test('replay importer rejects invalid actions, oversized runs, and oversized pay
   assert.throws(() => parseReplay(JSON.stringify({ levelId: 'x', actions: Array(1_001).fill({ type: 'wait' }) })), /1,000 action limit/u);
   assert.throws(() => parseReplay('x'.repeat(100_001)), /too large/u);
 });
+
+test('crouching uses a turn and keeps movement silent until standing again', () => {
+  const level = {
+    ...CHAMBERS[0],
+    id: 'test-crouch-steps',
+    width: 7,
+    height: 5,
+    rows: ['#######', '#.....#', '#.....#', '#....E#', '#######'],
+    playerStart: { x: 1, z: 1 },
+    relays: [],
+    sentinels: [],
+    doors: [],
+    relics: [],
+  };
+  let state = stepGame(createInitialState(level), { type: 'crouch' });
+  assert.equal(state.turn, 1);
+  assert.equal(state.playerCrouched, true);
+  state = stepGame(state, { type: 'move', dx: 1, dz: 0 });
+  assert.equal(state.noiseSpent, 0);
+  state = stepGame(state, { type: 'crouch' });
+  assert.equal(state.playerCrouched, false);
+  state = stepGame(state, { type: 'move', dx: 1, dz: 0 });
+  assert.equal(state.noiseSpent, 1);
+});
+
+test('crouching shortens sentinel vision, including the longer-range hunter', () => {
+  const makeLevel = (archetype: 'listener' | 'hunter') => ({
+    ...CHAMBERS[0],
+    id: `test-crouched-${archetype}`,
+    width: 8,
+    height: 5,
+    rows: ['########', '#......#', '#......#', '#.....E#', '########'],
+    playerStart: { x: 1, z: 2 },
+    relays: [],
+    sentinels: [{ id: 's1', archetype, patrol: [{ x: 4, z: 2 }], facing: { x: -1, z: 0 } }],
+    doors: [],
+    relics: [],
+  });
+  const hunter = stepGame(createInitialState(makeLevel('hunter')), { type: 'wait' });
+  const crouchedHunter = stepGame(createInitialState(makeLevel('hunter')), { type: 'crouch' });
+  const listener = stepGame(createInitialState(makeLevel('listener')), { type: 'wait' });
+  const crouchedListener = stepGame(createInitialState(makeLevel('listener')), { type: 'crouch' });
+  assert.equal(hunter.status, 'caught');
+  assert.equal(crouchedHunter.status, 'playing');
+  assert.equal(listener.status, 'caught');
+  assert.equal(crouchedListener.status, 'playing');
+});

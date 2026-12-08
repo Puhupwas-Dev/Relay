@@ -42,6 +42,7 @@ export class RelayScene {
   private playerActor?: THREE.Group;
   private playerLimbs: THREE.Object3D[] = [];
   private playerVisualPosition = new THREE.Vector3();
+  private playerCrouched = false;
   private playerTarget = new THREE.Vector3();
   private hasPlayerVisualPosition = false;
   private lookActivation = false;
@@ -402,6 +403,7 @@ export class RelayScene {
 
   public syncState(state: GameState): void {
     this.tidePhase = state.tidePhase;
+    this.playerCrouched = state.playerCrouched;
     for (const mesh of this.floorMeshes) {
       const { gridX, gridZ, tileKind } = mesh.userData as { gridX: number; gridZ: number; tileKind: string };
       if (tileKind !== 'fragile') continue;
@@ -669,6 +671,7 @@ export class RelayScene {
     this.pitch = THREE.MathUtils.damp(this.pitch, this.desiredPitch, 7, dt);
     this.applyChaseView();
     if (this.playerActor) {
+      this.playerActor.scale.y = THREE.MathUtils.damp(this.playerActor.scale.y, this.playerCrouched ? 0.68 : 1, 9, dt);
       this.playerVisualPosition.lerp(this.playerTarget, 1 - Math.exp(-dt * 12));
       const moving = this.playerVisualPosition.distanceToSquared(this.playerTarget) > 0.002;
       const stride = moving ? 1 : 0.12;
@@ -678,7 +681,8 @@ export class RelayScene {
         this.playerVisualPosition.z,
       );
       this.playerActor.rotation.y = this.playerFacing;
-      const gait = moving ? Math.sin(this.elapsed * 10) * 0.42 * motion : Math.sin(this.elapsed * 1.8) * 0.025 * motion;
+      const gaitScale = this.playerCrouched ? 0.45 : 1;
+      const gait = moving ? Math.sin(this.elapsed * 10) * 0.42 * motion * gaitScale : Math.sin(this.elapsed * 1.8) * 0.025 * motion;
       this.playerLimbs.forEach((limb, index) => {
         limb.rotation.x = index % 2 === 0 ? gait : -gait;
       });

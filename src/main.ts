@@ -75,7 +75,7 @@ viewport.appendChild(replayPanel);
 
 const tutorialSteps = [
   { title: 'Listen to the chamber', text: 'Your goal is the glowing exit. The sentinel patrols and reacts to sounds it can hear.' },
-  { title: 'Move with care', text: 'Use WASD or the arrow keys. Moss muffles your footsteps; brittle violet plates collapse after you leave them.' },
+  { title: 'Move with care', text: 'Use WASD or the arrow keys. Moss muffles your footsteps; press C to crouch for silent steps and a smaller silhouette. Switching stance costs a turn. Brittle violet plates collapse after you leave them.' },
   { title: 'Choose an echo band', text: 'Low, mid, and high pulses travel differently. Relays only accept their marked band and may forward a new one.' },
   { title: 'Route the sound', text: 'Pulse with Space or click a reachable tile to toss an echo. Watch the rings and glowing relay links to see where it travels.' },
   { title: 'Read the sentinel', text: 'Amber means it is investigating; red means it has spotted you. Blue relay wardens follow routed echoes, violet blind listeners rely on sound, and green echo hunters detect farther away.' },
@@ -400,6 +400,7 @@ function dispatch(action: PlayerAction): void {
       : `Pulse travelled ${state.lastEvents.length} sound path${state.lastEvents.length === 1 ? '' : 's'}${investigating ? ' · sentinel investigating' : ''}.`;
   }
   if (foundFragment) notice = `Resonance fragment recovered · ${state.collectedRelics.length}/${state.relics.length} found in this chamber.`;
+  if (action.type === 'crouch' && state.status !== 'caught') notice = state.playerCrouched ? 'Crouched · movement is quiet and harder to spot.' : 'Standing · full movement speed and visibility.';
   renderHud();
 }
 
@@ -481,6 +482,7 @@ function renderHud(): void {
       <span>Turn ${state.turn}/${state.parTurns}</span>
       <span>Noise ${state.noiseSpent}/${state.noiseBudget} (${quietFlag})</span>
       <span>Fragments ${state.collectedRelics.length}/${state.relics.length}</span>
+      <span>Stance: ${state.playerCrouched ? 'crouched' : 'standing'}</span>
       ${state.tideCycle ? `<span>Tide: ${state.tidePhase}</span>` : ''}
       <span>Band: ${state.selectedBand}</span>
       <span>Chamber ${chamberIndex + 1} / ${ALL_CHAMBERS.length}</span>
@@ -542,6 +544,7 @@ function renderHud(): void {
     ['Settings', () => { editorPanel.hidden = true; settingsPanel.hidden = !settingsPanel.hidden; }],
     ['Level Lab', () => { settingsPanel.hidden = true; editorPanel.hidden = !editorPanel.hidden; if (!editorPanel.hidden) drawEditor(); }],
     ['Pulse (Space)', () => dispatch({ type: 'pulse', band: state.selectedBand })],
+    [state.playerCrouched ? 'Stand (C)' : 'Crouch (C)', () => dispatch({ type: 'crouch' })],
     ['Wait (.)', () => dispatch({ type: 'wait' })],
     [
       'Undo (Z)',
@@ -614,6 +617,7 @@ window.addEventListener('keydown', (e) => {
   else if (key === 'a' || e.key === 'ArrowLeft') moveRelative('left');
   else if (key === 'd' || e.key === 'ArrowRight') moveRelative('right');
   else if (key === '.') dispatch({ type: 'wait' });
+  else if (key === 'c') dispatch({ type: 'crouch' });
   else if (key === ' ') {
     e.preventDefault();
     dispatch({ type: 'pulse', band: state.selectedBand });
