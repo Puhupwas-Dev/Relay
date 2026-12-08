@@ -121,4 +121,5 @@ export interface GameState {
   actions: PlayerAction[];
   relics: GridPos[];
   collectedRelics: string[];
+  activatedRelayIds: string[];
 }

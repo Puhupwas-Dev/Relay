@@ -27,13 +27,13 @@ The first-run field guide introduces movement, sound bands, relays, sentinels, a
 
 ## Campaign and stealth scoring
 
-The campaign has 11 authored chambers and two seeded drift chambers. Relays forward matching sound bands, some walls reflect mid and high echoes, moss dampens sound, crystal amplifies it, connected water pools carry echoes around corners, and sound-powered doors react to linked relays. Sentinels patrol, investigate sound, remember recent decoys, and can alert nearby sentinels.
+The campaign has 12 authored chambers and two seeded drift chambers. Relays forward matching sound bands, some walls reflect mid and high echoes, moss dampens sound, crystal amplifies it, connected water pools carry echoes around corners, brittle violet tiles collapse after an actor leaves, and sound-powered doors react to linked relays. Resonance fragments can be recovered for the field archive. Sentinels patrol, investigate sound, remember recent decoys, and can alert nearby sentinels.
 
-Reaching the exit always clears the chamber. The result grades distinguish a noisy clear, a quiet clear, and a perfect clear (within both the noise budget and turn par). The HUD shows relay propagation and sentinel investigation feedback. Best turn counts and chamber grades are saved in local storage on the device.
+Reaching the exit always clears the chamber. The result grades distinguish a noisy clear, a quiet clear, and a perfect clear (within both the noise budget and turn par). The **Challenges** panel tracks quiet routing, turn par, full relay activation, fragment recovery, and action-restriction marks. Challenge awards, best turn counts, fragment records, and chamber grades are saved in local storage on the device.
 
 ## Puzzle workshop
 
-Open **Level Lab** to edit a saved local draft. Choose a tile brush to place walls, floor, moss, crystal, water, the exit, the player start, a relay, or a sentinel patrol. The workshop checks for a valid grid, player start, relay, sentinel patrol, and exactly one exit before playtesting. **Copy share link** encodes the chamber into a URL fragment; opening that URL loads the linked puzzle in the game.
+Open **Level Lab** to edit a saved local draft. Choose a tile brush to place walls, floor, moss, crystal, water, brittle ground, optional resonance fragments, the exit, the player start, a relay, or a sentinel patrol. The workshop checks for a valid grid, player start, relay, sentinel patrol, fragment placement, and exactly one exit before playtesting. **Copy share link** encodes the chamber into a URL fragment; opening that URL loads the linked puzzle in the game.
 
 ## Install and offline use
 
@@ -54,7 +54,7 @@ GitHub Actions runs all three checks on pushes to `main` and on pull requests.
 - TypeScript and Vite for the app and build.
 - Three.js for the real-time scene, third-person camera, character, sentinels, and echo effects.
 - Web Audio API for procedural sound feedback.
-- `src/sim/` contains deterministic acoustic propagation, sentinel behavior, pathfinding, replay, and clear grading.
+- `src/sim/` contains deterministic acoustic propagation, sentinel behavior, pathfinding, replay, clear grading, and campaign challenge evaluation.
 - `src/levels/` contains campaign chambers, seeded generation, field-record story text, and workshop editing/sharing.
 - `src/render/` contains the Three.js presentation and camera controls.
 

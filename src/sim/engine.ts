@@ -111,6 +111,7 @@ export function createInitialState(level: LevelDefinition): GameState {
     collectedRelics: (level.relics ?? [])
       .filter((point) => point.x === level.playerStart.x && point.z === level.playerStart.z)
       .map(posKey),
+    activatedRelayIds: [],
   };
 }
 
@@ -143,6 +144,7 @@ export function cloneState(state: GameState): GameState {
     actions: [...state.actions],
     relics: state.relics.map((point) => ({ ...point })),
     collectedRelics: [...state.collectedRelics],
+    activatedRelayIds: [...state.activatedRelayIds],
   };
 }
 
@@ -290,6 +292,7 @@ export function stepGame(state: GameState, action: PlayerAction): GameState {
 
     for (const relay of next.relays) {
       if (!triggeredRelayIds.includes(relay.id)) continue;
+      if (!next.activatedRelayIds.includes(relay.id)) next.activatedRelayIds.push(relay.id);
       relay.overload += 1;
       relay.cooldown = relay.overload >= 2 ? 3 : 1;
       if (relay.rewriteLinksTo) {

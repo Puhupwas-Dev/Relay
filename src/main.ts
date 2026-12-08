@@ -9,6 +9,7 @@ import { RelayScene } from './render/RelayScene.ts';
 import { canTossTo, createInitialState, stepGame } from './sim/engine.ts';
 import { parseReplay, serializeReplay, verifyReplay } from './sim/replay.ts';
 import { gradeClear } from './sim/scoring.ts';
+import { availableChallengeCount, earnedChallenges, evaluateChallenges } from './sim/challenges.ts';
 import type { Band, GameState, LevelDefinition, PlayerAction } from './sim/types.ts';
 
 const root = document.getElementById('app');
@@ -59,6 +60,11 @@ chapterCard.className = 'chapter-card';
 chapterCard.hidden = true;
 viewport.appendChild(chapterCard);
 let chapterCardOpen = false;
+
+const challengePanel = document.createElement('aside');
+challengePanel.className = 'challenge-panel';
+challengePanel.hidden = true;
+viewport.appendChild(challengePanel);
 
 const tutorialSteps = [
   { title: 'Listen to the chamber', text: 'Your goal is the glowing exit. The sentinel patrols and reacts to sounds it can hear.' },
@@ -294,6 +300,9 @@ function dispatch(action: PlayerAction): void {
     const fragments = JSON.parse(localStorage.getItem('relay-fragment-records') ?? '{}') as Record<string, number>;
     fragments[state.levelId] = Math.max(fragments[state.levelId] ?? 0, state.collectedRelics.length);
     localStorage.setItem('relay-fragment-records', JSON.stringify(fragments));
+    const challengeRecords = JSON.parse(localStorage.getItem('relay-challenge-records') ?? '{}') as Record<string, string[]>;
+    challengeRecords[state.levelId] = [...new Set([...(challengeRecords[state.levelId] ?? []), ...earnedChallenges(state)])];
+    localStorage.setItem('relay-challenge-records', JSON.stringify(challengeRecords));
   } else if (state.lastEvents.length > 0) {
     const relayNames = state.lastEvents.flatMap((event) => event.viaRelayIds);
     const investigating = state.sentinels.some((sentinel) => sentinel.mode === 'investigate');
@@ -303,6 +312,23 @@ function dispatch(action: PlayerAction): void {
   }
   if (foundFragment) notice = `Resonance fragment recovered · ${state.collectedRelics.length}/${state.relics.length} found in this chamber.`;
   renderHud();
+}
+
+function renderChallenges(): void {
+  if (challengePanel.hidden) return;
+  const results = evaluateChallenges(state);
+  const saved = JSON.parse(localStorage.getItem('relay-challenge-records') ?? '{}') as Record<string, string[]>;
+  const best = new Set(saved[state.levelId] ?? []);
+  const available = results.filter((challenge) => challenge.target > 0 || !['full-chorus', 'field-archivist'].includes(challenge.id));
+  challengePanel.innerHTML = `<div class="challenge-heading"><div><span>FIELD CHALLENGES</span><h2>Chamber mastery</h2></div><button data-challenge-close aria-label="Close challenges">×</button></div>
+    <p class="challenge-intro">Earn permanent marks by clearing this chamber with a different route or restraint.</p>
+    <div class="challenge-list">${available.map((challenge) => {
+      const recorded = best.has(challenge.id);
+      const earnedNow = state.status === 'won' && challenge.met;
+      const status = recorded || earnedNow ? 'Earned' : challenge.met ? 'Ready' : 'In progress';
+      return `<article class="challenge-item ${recorded || earnedNow ? 'challenge-earned' : ''}"><div><strong>${escapeHtml(challenge.title)}</strong><span>${escapeHtml(status)}</span></div><p>${escapeHtml(challenge.description)}</p><small>${escapeHtml(challenge.progressLabel)}</small></article>`;
+    }).join('')}</div>`;
+  challengePanel.querySelector('[data-challenge-close]')?.addEventListener('click', () => { challengePanel.hidden = true; });
 }
 
 function moveRelative(direction: 'forward' | 'back' | 'left' | 'right'): void {
@@ -385,6 +411,7 @@ function renderHud(): void {
   controls.innerHTML = '';
   const grades = JSON.parse(localStorage.getItem('relay-campaign-grades') ?? '{}') as Record<string, number>;
   const fragmentRecords = JSON.parse(localStorage.getItem('relay-fragment-records') ?? '{}') as Record<string, number>;
+  const challengeRecords = JSON.parse(localStorage.getItem('relay-challenge-records') ?? '{}') as Record<string, string[]>;
   const selector = document.createElement('select');
   selector.className = 'level-select';
   selector.setAttribute('aria-label', 'Select chamber');
@@ -396,7 +423,11 @@ function renderHud(): void {
     const relicsFound = fragmentRecords[chamber.id] ?? 0;
     const relicCount = chamber.relics?.length ?? 0;
     const relicScore = relicCount ? ` · ✦ ${relicsFound}/${relicCount}` : '';
-    option.textContent = `${best ? '✓ ' : ''}${chamber.name}${best ? ` · best ${best}` : ''}${stars}${relicScore}`;
+    const challengeState = createInitialState(chamber);
+    const medalTotal = availableChallengeCount(challengeState);
+    const medalCount = new Set(challengeRecords[chamber.id] ?? []).size;
+    const medalScore = ` · ◈ ${medalCount}/${medalTotal}`;
+    option.textContent = `${best ? '✓ ' : ''}${chamber.name}${best ? ` · best ${best}` : ''}${stars}${relicScore}${medalScore}`;
     option.selected = index === chamberIndex;
     selector.appendChild(option);
   });
@@ -414,6 +445,7 @@ function renderHud(): void {
 
   const actions: [string, () => void][] = [
     ['How to play', () => { tutorialIndex = 0; tutorial.hidden = false; renderTutorial(); }],
+    ['Challenges', () => { challengePanel.hidden = !challengePanel.hidden; renderChallenges(); }],
     ['Settings', () => { editorPanel.hidden = true; settingsPanel.hidden = !settingsPanel.hidden; }],
     ['Level Lab', () => { settingsPanel.hidden = true; editorPanel.hidden = !editorPanel.hidden; if (!editorPanel.hidden) drawEditor(); }],
     ['Pulse (Space)', () => dispatch({ type: 'pulse', band: state.selectedBand })],
@@ -448,6 +480,7 @@ function renderHud(): void {
     btn.onclick = handler;
     controls.appendChild(btn);
   }
+  renderChallenges();
   if (installPrompt) {
     const install = document.createElement('button');
     install.textContent = 'Install Relay';

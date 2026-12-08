@@ -46,6 +46,21 @@ button.active { border-color: var(--mint); color: var(--mint); background: #1643
 .chapter-card h2 { margin: 9px 0 6px; font-size: 19px; }
 .chapter-card p { margin: 6px 0 12px; color: #bfd3d5; font-size: 12px; line-height: 1.55; }
 .chapter-card button { width: 100%; margin-top: 6px; }
+.challenge-panel { position: absolute; z-index: 5; top: 108px; left: max(16px, env(safe-area-inset-left)); width: min(370px, calc(100vw - 32px)); max-height: calc(100vh - 190px); overflow: auto; padding: 16px; border: 1px solid #b68bea66; border-radius: 17px; background: #101425f2; box-shadow: 0 18px 58px #000a, 0 0 26px #a86ee81c; backdrop-filter: blur(20px); animation: arrival .25s ease-out both; }
+.challenge-panel[hidden] { display: none; }
+.challenge-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.challenge-heading span { color: #d6a5ff; font: 800 9px ui-monospace, monospace; letter-spacing: .15em; }
+.challenge-heading h2 { margin: 5px 0 0; font-size: 18px; }
+.challenge-heading button { min-width: 34px; padding: 3px; font-size: 20px; }
+.challenge-intro { margin: 8px 0 12px; color: #abb4d0; font-size: 11px; line-height: 1.5; }
+.challenge-list { display: grid; gap: 7px; }
+.challenge-item { padding: 10px 11px; border: 1px solid #99a2c322; border-radius: 11px; background: #ffffff06; }
+.challenge-item > div { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.challenge-item strong { color: #e0e4f4; font-size: 11px; }
+.challenge-item > div span, .challenge-item small { color: #8fa1bc; font: 700 9px ui-monospace, monospace; }
+.challenge-item p { margin: 5px 0 4px; color: #aeb9d0; font-size: 10px; line-height: 1.45; }
+.challenge-earned { border-color: #bd8eee66; background: linear-gradient(110deg, #38234d66, #ffffff06); }
+.challenge-earned > div span { color: #d5a4ff; }
 .settings-card { position: absolute; z-index: 5; right: max(16px, env(safe-area-inset-right)); bottom: max(115px, calc(env(safe-area-inset-bottom) + 105px)); width: min(340px, calc(100vw - 32px)); padding: 18px; border: 1px solid var(--line); border-radius: 16px; background: #081a21f2; box-shadow: 0 18px 54px #0009; backdrop-filter: blur(20px); }
 .settings-card[hidden] { display: none; }
 .settings-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
@@ -86,6 +101,7 @@ button.active { border-color: var(--mint); color: var(--mint); background: #1643
   .tutorial-card { padding: 19px; border-radius: 17px; }
   .tutorial-card p { font-size: 13px; }
   .chapter-card { top: 96px; right: 8px; padding: 12px 14px; width: min(290px, calc(100vw - 16px)); }
+  .challenge-panel { top: auto; left: 8px; bottom: calc(max(12px, env(safe-area-inset-bottom)) + 190px); width: min(370px, calc(100vw - 16px)); max-height: 55vh; }
   .settings-card { right: 8px; bottom: calc(max(12px, env(safe-area-inset-bottom)) + 245px); }
   .editor-card { padding: 13px; }
   .editor-grid { gap: 2px; width: 100%; }

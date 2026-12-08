@@ -4,6 +4,7 @@ import { effectiveRange, propagateSound } from '../src/sim/acoustics.ts';
 import { CHAMBERS } from '../src/levels/chambers.ts';
 import { cloneState, createInitialState, runReplay, stepGame } from '../src/sim/engine.ts';
 import { gradeClear } from '../src/sim/scoring.ts';
+import { availableChallengeCount, earnedChallenges, evaluateChallenges } from '../src/sim/challenges.ts';
 import { createDraftLevel, decodePuzzleFragment, editDraftCell, encodePuzzleFragment, validateDraftLevel } from '../src/levels/editor.ts';
 
 test('crystal amplifies and moss dampens effective range', () => {
@@ -165,4 +166,22 @@ test('workshop supports optional fragments and rejects blocked placements', () =
   assert.deepEqual(removed.relics, []);
   const invalid = { ...withFragment, relics: [{ x: 3, z: 2 }] };
   assert.equal(validateDraftLevel(invalid).some((error) => error.includes('walkable tile')), true);
+});
+
+test('campaign challenges report live progress and award only on a clear', () => {
+  const state = createInitialState(CHAMBERS[0]);
+  assert.equal(availableChallengeCount(state), 6);
+  assert.equal(evaluateChallenges(state).find((challenge) => challenge.id === 'quiet-route')?.met, true);
+  assert.deepEqual(earnedChallenges(state), []);
+
+  state.status = 'won';
+  state.activatedRelayIds = state.relays.map((relay) => relay.id);
+  state.collectedRelics = state.relics.map((point) => `${point.x},${point.z}`);
+  const awards = earnedChallenges(state);
+  assert.ok(awards.includes('quiet-route'));
+  assert.ok(awards.includes('on-the-beat'));
+  assert.ok(awards.includes('full-chorus'));
+  assert.ok(awards.includes('field-archivist'));
+  assert.ok(awards.includes('steady-hand'));
+  assert.ok(awards.includes('no-hurry'));
 });
