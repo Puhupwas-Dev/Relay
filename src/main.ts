@@ -91,6 +91,8 @@ function renderTutorial(): void {
 }
 
 const scene = new RelayScene(viewport);
+const viewSettings = JSON.parse(localStorage.getItem('relay-view-settings') ?? '{"sensitivity":1,"distance":2.7}') as { sensitivity: number; distance: number };
+scene.configureView(viewSettings);
 const synth = new AcousticSynth();
 synth.muted = localStorage.getItem('relay-muted') === 'true';
 
@@ -127,6 +129,30 @@ let chamberIndex = 0;
 let state: GameState = createInitialState(ALL_CHAMBERS[chamberIndex]);
 let history: GameState[] = [];
 let notice = '';
+const settingsPanel = document.createElement('section');
+settingsPanel.className = 'settings-card';
+settingsPanel.hidden = true;
+settingsPanel.setAttribute('aria-labelledby', 'settings-title');
+settingsPanel.innerHTML = `<div class="settings-heading"><h2 id="settings-title">View & touch settings</h2><button aria-label="Close settings">×</button></div>
+  <label for="look-sensitivity">Look sensitivity <output>${viewSettings.sensitivity.toFixed(1)}×</output></label>
+  <input id="look-sensitivity" type="range" min="0.4" max="2.2" step="0.1" value="${viewSettings.sensitivity}" />
+  <label for="camera-distance">Camera distance <output>${viewSettings.distance.toFixed(1)}</output></label>
+  <input id="camera-distance" type="range" min="2.1" max="5.2" step="0.1" value="${viewSettings.distance}" />
+  <p>On mobile, drag to look, pinch to zoom, and use the directional pad to move.</p>`;
+viewport.appendChild(settingsPanel);
+settingsPanel.querySelector('button')?.addEventListener('click', () => { settingsPanel.hidden = true; });
+settingsPanel.querySelector<HTMLInputElement>('#look-sensitivity')?.addEventListener('input', (event) => {
+  viewSettings.sensitivity = Number((event.currentTarget as HTMLInputElement).value);
+  scene.configureView({ sensitivity: viewSettings.sensitivity });
+  localStorage.setItem('relay-view-settings', JSON.stringify(viewSettings));
+  settingsPanel.querySelector('label[for="look-sensitivity"] output')!.textContent = `${viewSettings.sensitivity.toFixed(1)}×`;
+});
+settingsPanel.querySelector<HTMLInputElement>('#camera-distance')?.addEventListener('input', (event) => {
+  viewSettings.distance = Number((event.currentTarget as HTMLInputElement).value);
+  scene.configureView({ distance: viewSettings.distance });
+  localStorage.setItem('relay-view-settings', JSON.stringify(viewSettings));
+  settingsPanel.querySelector('label[for="camera-distance"] output')!.textContent = viewSettings.distance.toFixed(1);
+});
 
 function loadChamber(idx: number): void {
   chamberIndex = (idx + ALL_CHAMBERS.length) % ALL_CHAMBERS.length;
@@ -283,6 +309,7 @@ function renderHud(): void {
 
   const actions: [string, () => void][] = [
     ['How to play', () => { tutorialIndex = 0; tutorial.hidden = false; renderTutorial(); }],
+    ['Settings', () => { settingsPanel.hidden = !settingsPanel.hidden; }],
     ['Pulse (Space)', () => dispatch({ type: 'pulse', band: state.selectedBand })],
     ['Wait (.)', () => dispatch({ type: 'wait' })],
     [

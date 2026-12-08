@@ -25,6 +25,8 @@ export class RelayScene {
   private playerFacing = 0;
   private pitch = 0;
   private desiredPitch = 0;
+  private lookSensitivity = 1;
+  private chaseDistance = 2.7;
   private wallMeshes: THREE.Mesh[] = [];
   private cameraTouch = new Map<number, THREE.Vector2>();
   private lastPinchDistance = 0;
@@ -100,7 +102,7 @@ export class RelayScene {
     // Keep the look target above the low cave walls. Otherwise the collision
     // ray shortens the follow distance and pushes the avatar into the frame.
     const target = new THREE.Vector3(this.focus.x, 1.36, this.focus.z);
-    const followDistance = 2.7;
+    const followDistance = this.chaseDistance;
     const offset = new THREE.Vector3(
       Math.sin(this.yaw) * followDistance,
       1.15 - this.pitch * 1.1,
@@ -169,8 +171,8 @@ export class RelayScene {
     });
     canvas.addEventListener('pointermove', (event) => {
       if (document.pointerLockElement === canvas) {
-        this.desiredYaw -= event.movementX * 0.0025;
-        this.desiredPitch = THREE.MathUtils.clamp(this.desiredPitch - event.movementY * 0.002, -0.75, 0.6);
+        this.desiredYaw -= event.movementX * 0.0025 * this.lookSensitivity;
+        this.desiredPitch = THREE.MathUtils.clamp(this.desiredPitch - event.movementY * 0.002 * this.lookSensitivity, -0.75, 0.6);
         return;
       }
       const point = this.cameraTouch.get(event.pointerId);
@@ -191,8 +193,8 @@ export class RelayScene {
       const delta = next.clone().sub(point);
       if (this.pointerDragging && Math.abs(delta.x) + Math.abs(delta.y) > 1) {
         this.draggedSinceDown = true;
-        this.desiredYaw -= delta.x * 0.004;
-        this.desiredPitch = THREE.MathUtils.clamp(this.desiredPitch - delta.y * 0.003, -0.95, 0.72);
+        this.desiredYaw -= delta.x * 0.004 * this.lookSensitivity;
+        this.desiredPitch = THREE.MathUtils.clamp(this.desiredPitch - delta.y * 0.003 * this.lookSensitivity, -0.95, 0.72);
       }
       point.copy(next);
     });
@@ -219,6 +221,11 @@ export class RelayScene {
     this.camera.fov = w < 620 ? 68 : 58;
     this.camera.updateProjectionMatrix();
     this.renderer.setSize(w, h);
+  }
+
+  public configureView(settings: { sensitivity?: number; distance?: number }): void {
+    if (settings.sensitivity !== undefined) this.lookSensitivity = THREE.MathUtils.clamp(settings.sensitivity, 0.4, 2.2);
+    if (settings.distance !== undefined) this.chaseDistance = THREE.MathUtils.clamp(settings.distance, 2.1, 5.2);
   }
 
   public consumeCameraGesture(): boolean {
