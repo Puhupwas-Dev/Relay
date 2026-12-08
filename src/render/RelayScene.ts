@@ -570,7 +570,13 @@ export class RelayScene {
           ? 0xff5a5f
           : s.mode === 'investigate'
             ? 0xf4b350
-            : 0xd8e2ec;
+            : s.archetype === 'warden'
+              ? 0x62adff
+              : s.archetype === 'blind'
+                ? 0xb388ed
+                : s.archetype === 'hunter'
+                  ? 0x8bdca8
+                  : 0xd8e2ec;
       const body = new THREE.Mesh(
         bodyGeo,
         new THREE.MeshStandardMaterial({

@@ -1,6 +1,6 @@
-import type { LevelDefinition, TileKind } from '../sim/types.ts';
+import type { LevelDefinition, SentinelArchetype, TileKind } from '../sim/types.ts';
 
-export type EditorTool = 'floor' | 'wall' | 'moss' | 'crystal' | 'water' | 'fragile' | 'relic' | 'exit' | 'player' | 'relay' | 'sentinel';
+export type EditorTool = 'floor' | 'wall' | 'moss' | 'crystal' | 'water' | 'fragile' | 'relic' | 'exit' | 'player' | 'relay' | 'sentinel' | 'warden' | 'blind' | 'hunter';
 
 const SYMBOL: Partial<Record<TileKind, string>> = {
   floor: '.', wall: '#', moss: '~', crystal: '*', water: ',', fragile: '^', exit: 'E',
@@ -51,9 +51,10 @@ export function editDraftCell(level: LevelDefinition, x: number, z: number, tool
   } else if (tool === 'relay') {
     row[x] = WALKABLE.has(row[x]) ? row[x] : '.';
     next.relays = [{ id: 'custom-relay', x, z, accepts: 'mid', emits: 'high', links: [] }, ...next.relays.filter((relay) => relay.id !== 'custom-relay')];
-  } else if (tool === 'sentinel') {
+  } else if (tool === 'sentinel' || tool === 'warden' || tool === 'blind' || tool === 'hunter') {
     row[x] = WALKABLE.has(row[x]) ? row[x] : '.';
-    const sentinel = { id: 'custom-sentinel', hearing: 'all' as const, patrol: [{ x, z }, { x: Math.min(level.width - 2, x + 1), z }], facing: { x: 1, z: 0 } };
+    const archetype: SentinelArchetype = tool === 'sentinel' ? 'listener' : tool;
+    const sentinel = { id: 'custom-sentinel', archetype, hearing: 'all' as const, patrol: [{ x, z }, { x: Math.min(level.width - 2, x + 1), z }], facing: { x: 1, z: 0 } };
     next.sentinels = [sentinel, ...next.sentinels.filter((item) => item.id !== 'custom-sentinel')];
   } else {
     row[x] = SYMBOL[tool] ?? '.';

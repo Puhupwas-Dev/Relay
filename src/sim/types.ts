@@ -31,9 +31,11 @@ export interface AcousticDoor {
 }
 
 export type SentinelMode = 'patrol' | 'investigate' | 'alert';
+export type SentinelArchetype = 'listener' | 'warden' | 'blind' | 'hunter';
 
 export interface Sentinel {
   id: string;
+  archetype: SentinelArchetype;
   x: number;
   z: number;
   facing: GridPos;
@@ -80,6 +82,7 @@ export interface LevelDefinition {
   doors?: Omit<AcousticDoor, 'open'>[];
   sentinels: {
     id: string;
+    archetype?: SentinelArchetype;
     hearing?: HearingProfile;
     patrol: GridPos[];
     facing?: GridPos;

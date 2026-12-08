@@ -68,6 +68,7 @@ export function createInitialState(level: LevelDefinition): GameState {
     };
     return {
       id: s.id,
+      archetype: s.archetype ?? 'listener',
       x: start.x,
       z: start.z,
       facing: facing.x === 0 && facing.z === 0 ? { x: 1, z: 0 } : facing,
@@ -153,11 +154,12 @@ function sentinelSeesPlayer(
   sentinel: Sentinel,
   player: GridPos,
 ): boolean {
+  if (sentinel.archetype === 'blind') return false;
   const dx = player.x - sentinel.x;
   const dz = player.z - sentinel.z;
   const dist = Math.abs(dx) + Math.abs(dz);
   if (dist === 0) return true;
-  if (dist > 3) return false;
+  if (dist > (sentinel.archetype === 'hunter' ? 5 : 3)) return false;
   const dot = dx * sentinel.facing.x + dz * sentinel.facing.z;
   if (dot <= 0) return false;
   return hasLineOfSound(tiles, sentinel, player);
@@ -172,9 +174,11 @@ function pickHeardTarget(
   let bestTarget: GridPos | null = null;
 
   for (const ev of events) {
+    if (sentinel.archetype === 'warden' && ev.viaRelayIds.length === 0) continue;
     if (sentinel.hearing !== 'all' && sentinel.hearing !== ev.band) continue;
     const dist = manhattan(sentinel, ev.arrival);
-    if (dist > ev.intensity) continue;
+    const hearingBonus = sentinel.archetype === 'hunter' ? 2 : 0;
+    if (dist > ev.intensity + hearingBonus) continue;
     if (!hasLineOfSound(tiles, sentinel, ev.arrival) && ev.viaRelayIds.length === 0) {
       continue;
     }
@@ -182,7 +186,7 @@ function pickHeardTarget(
     if (repeats >= 3) continue;
 
     const relayBonus = ev.viaRelayIds.length > 0 ? 3 : 0;
-    const score = ev.intensity - dist + relayBonus - repeats;
+    const score = ev.intensity + hearingBonus - dist + relayBonus - repeats;
     if (score > bestScore) {
       bestScore = score;
       bestTarget = { ...ev.arrival };

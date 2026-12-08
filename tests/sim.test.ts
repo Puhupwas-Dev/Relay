@@ -168,6 +168,14 @@ test('workshop supports optional fragments and rejects blocked placements', () =
   assert.equal(validateDraftLevel(invalid).some((error) => error.includes('walkable tile')), true);
 });
 
+test('workshop can create and share non-default sentinel archetypes', () => {
+  const draft = editDraftCell(createDraftLevel(), 6, 4, 'warden');
+  assert.equal(draft.sentinels[0].archetype, 'warden');
+  assert.deepEqual(validateDraftLevel(draft), []);
+  const decoded = decodePuzzleFragment(encodePuzzleFragment(draft));
+  assert.equal(decoded?.sentinels[0].archetype, 'warden');
+});
+
 test('campaign challenges report live progress and award only on a clear', () => {
   const state = createInitialState(CHAMBERS[0]);
   assert.equal(availableChallengeCount(state), 6);
@@ -184,4 +192,62 @@ test('campaign challenges report live progress and award only on a clear', () =>
   assert.ok(awards.includes('field-archivist'));
   assert.ok(awards.includes('steady-hand'));
   assert.ok(awards.includes('no-hurry'));
+});
+
+test('blind listeners ignore sight while ordinary listeners can spot nearby players', () => {
+  const makeLevel = (archetype: 'listener' | 'blind') => ({
+    ...CHAMBERS[0],
+    id: `test-${archetype}-sight`,
+    width: 7,
+    height: 5,
+    rows: ['#######', '#.....#', '#.....#', '#....E#', '#######'],
+    playerStart: { x: 2, z: 2 },
+    relays: [],
+    sentinels: [{ id: 's1', archetype, patrol: [{ x: 3, z: 2 }], facing: { x: -1, z: 0 } }],
+    doors: [],
+    relics: [],
+  });
+  const blind = stepGame(createInitialState(makeLevel('blind')), { type: 'wait' });
+  const listener = stepGame(createInitialState(makeLevel('listener')), { type: 'wait' });
+  assert.equal(blind.status, 'playing');
+  assert.equal(listener.status, 'caught');
+});
+
+test('echo hunters see farther than listeners', () => {
+  const makeLevel = (archetype: 'listener' | 'hunter') => ({
+    ...CHAMBERS[0],
+    id: `test-${archetype}-range`,
+    width: 8,
+    height: 5,
+    rows: ['########', '#......#', '#......#', '#.....E#', '########'],
+    playerStart: { x: 1, z: 2 },
+    relays: [],
+    sentinels: [{ id: 's1', archetype, patrol: [{ x: 5, z: 2 }], facing: { x: -1, z: 0 } }],
+    doors: [],
+    relics: [],
+  });
+  const hunter = stepGame(createInitialState(makeLevel('hunter')), { type: 'wait' });
+  const listener = stepGame(createInitialState(makeLevel('listener')), { type: 'wait' });
+  assert.equal(hunter.status, 'caught');
+  assert.equal(listener.status, 'playing');
+});
+
+test('relay wardens ignore direct sounds and investigate forwarded echoes', () => {
+  const level = {
+    ...CHAMBERS[0],
+    id: 'test-relay-warden',
+    width: 8,
+    height: 5,
+    rows: ['########', '#......#', '#......#', '#.....E#', '########'],
+    playerStart: { x: 1, z: 2 },
+    relays: [{ id: 'r1', x: 3, z: 2, accepts: 'mid' as const, emits: 'high' as const, links: [] }],
+    sentinels: [{ id: 's1', archetype: 'warden' as const, hearing: 'high' as const, patrol: [{ x: 6, z: 2 }], facing: { x: 1, z: 0 } }],
+    doors: [],
+    relics: [],
+  };
+  const direct = stepGame(createInitialState({ ...level, relays: [] }), { type: 'pulse', band: 'high' });
+  assert.equal(direct.sentinels[0].mode, 'patrol');
+  const routed = stepGame(createInitialState(level), { type: 'pulse', band: 'mid' });
+  assert.ok(routed.activatedRelayIds.includes('r1'));
+  assert.deepEqual(routed.sentinels[0].target, { x: 3, z: 2 });
 });

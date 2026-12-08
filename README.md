@@ -27,13 +27,13 @@ The first-run field guide introduces movement, sound bands, relays, sentinels, a
 
 ## Campaign and stealth scoring
 
-The campaign has 12 authored chambers and two seeded drift chambers. Relays forward matching sound bands, some walls reflect mid and high echoes, moss dampens sound, crystal amplifies it, connected water pools carry echoes around corners, brittle violet tiles collapse after an actor leaves, and sound-powered doors react to linked relays. Resonance fragments can be recovered for the field archive. Sentinels patrol, investigate sound, remember recent decoys, and can alert nearby sentinels.
+The campaign has 12 authored chambers and two seeded drift chambers. Relays forward matching sound bands, some walls reflect mid and high echoes, moss dampens sound, crystal amplifies it, connected water pools carry echoes around corners, brittle violet tiles collapse after an actor leaves, and sound-powered doors react to linked relays. Resonance fragments can be recovered for the field archive. Listener, relay warden, blind, and echo hunter sentinels use different hearing and sight rules; they patrol, investigate sound, remember recent decoys, and can alert nearby sentinels.
 
 Reaching the exit always clears the chamber. The result grades distinguish a noisy clear, a quiet clear, and a perfect clear (within both the noise budget and turn par). The **Challenges** panel tracks quiet routing, turn par, full relay activation, fragment recovery, and action-restriction marks. Challenge awards, best turn counts, fragment records, and chamber grades are saved in local storage on the device.
 
 ## Puzzle workshop
 
-Open **Level Lab** to edit a saved local draft. Choose a tile brush to place walls, floor, moss, crystal, water, brittle ground, optional resonance fragments, the exit, the player start, a relay, or a sentinel patrol. The workshop checks for a valid grid, player start, relay, sentinel patrol, fragment placement, and exactly one exit before playtesting. **Copy share link** encodes the chamber into a URL fragment; opening that URL loads the linked puzzle in the game.
+Open **Level Lab** to edit a saved local draft. Choose a tile brush to place walls, floor, moss, crystal, water, brittle ground, optional resonance fragments, the exit, the player start, a relay, or a sentinel archetype and patrol. The workshop checks for a valid grid, player start, relay, sentinel patrol, fragment placement, and exactly one exit before playtesting. **Copy share link** encodes the chamber into a URL fragment; opening that URL loads the linked puzzle in the game.
 
 ## Install and offline use
 

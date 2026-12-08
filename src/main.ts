@@ -71,7 +71,7 @@ const tutorialSteps = [
   { title: 'Move with care', text: 'Use WASD or the arrow keys. Moss muffles your footsteps; brittle violet plates collapse after you leave them.' },
   { title: 'Choose an echo band', text: 'Low, mid, and high pulses travel differently. Relays only accept their marked band and may forward a new one.' },
   { title: 'Route the sound', text: 'Pulse with Space or click a reachable tile to toss an echo. Watch the rings and glowing relay links to see where it travels.' },
-  { title: 'Read the sentinel', text: 'Amber means it is investigating a sound. Red means it has spotted you. Use Undo or Reset to try another route.' },
+  { title: 'Read the sentinel', text: 'Amber means it is investigating; red means it has spotted you. Blue relay wardens follow routed echoes, violet blind listeners rely on sound, and green echo hunters detect farther away.' },
   { title: 'Reach the exit quietly', text: 'Reach the exit to clear the chamber. Stay within the noise budget and turn par for the best result.' },
 ];
 let tutorialIndex = 0;
@@ -161,16 +161,18 @@ viewport.appendChild(editorPanel);
 function drawEditor(): void {
   const tools: [EditorTool, string][] = [
     ['wall', 'Wall'], ['floor', 'Floor'], ['moss', 'Moss'], ['crystal', 'Crystal'],
-    ['water', 'Water'], ['fragile', 'Brittle'], ['relic', 'Fragment'], ['exit', 'Exit'], ['player', 'Player'], ['relay', 'Relay'], ['sentinel', 'Sentinel'],
+    ['water', 'Water'], ['fragile', 'Brittle'], ['relic', 'Fragment'], ['exit', 'Exit'], ['player', 'Player'], ['relay', 'Relay'],
+    ['sentinel', 'Listener'], ['warden', 'Relay Warden'], ['blind', 'Blind'], ['hunter', 'Echo Hunter'],
   ];
   editorPanel.innerHTML = `<div class="editor-heading"><div><span>PUZZLE WORKSHOP</span><h2 id="editor-title">Build a chamber</h2></div><button data-editor="close" aria-label="Close workshop">×</button></div>
     <label class="editor-name">Chamber name <input id="editor-name" maxlength="48" value="${escapeHtml(draftLevel.name)}" /></label>
-    <p class="editor-help">Choose a brush, then tap a tile. Place a player, one relay, a sentinel patrol, and exactly one exit. Fragments are optional collectibles.</p>
+    <p class="editor-help">Choose a brush, then tap a tile. Place a player, relay, one sentinel archetype and exactly one exit. Listeners hear direct echoes, wardens hear routed echoes, blind listeners use sound only, and hunters detect at longer range. Fragments are optional.</p>
     <div class="editor-tools">${tools.map(([id, label]) => `<button data-tool="${id}" class="${activeEditorTool === id ? 'active' : ''}">${label}</button>`).join('')}</div>
     <div class="editor-grid" style="--editor-columns:${draftLevel.width}">${draftLevel.rows.map((row, z) => [...row].map((cell, x) => {
       const mark = draftLevel.playerStart.x === x && draftLevel.playerStart.z === z ? 'P'
         : draftLevel.relays.some((relay) => relay.x === x && relay.z === z) ? 'R'
-          : draftLevel.sentinels.some((sentinel) => sentinel.patrol[0]?.x === x && sentinel.patrol[0]?.z === z) ? 'S'
+          : draftLevel.sentinels.some((sentinel) => sentinel.patrol[0]?.x === x && sentinel.patrol[0]?.z === z)
+            ? draftLevel.sentinels.find((sentinel) => sentinel.patrol[0]?.x === x && sentinel.patrol[0]?.z === z)?.archetype?.slice(0, 1).toUpperCase() ?? 'S'
             : draftLevel.relics?.some((point) => point.x === x && point.z === z) ? '✦' : cell;
       return `<button data-cell="${x},${z}" aria-label="Row ${z + 1}, column ${x + 1}: ${mark}">${mark}</button>`;
     }).join('')).join('')}</div>

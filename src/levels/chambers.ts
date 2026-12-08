@@ -214,6 +214,7 @@ export const CHAMBERS: LevelDefinition[] = [
       },
       {
         id: 's2',
+        archetype: 'blind',
         patrol: [
           { x: 8, z: 1 },
           { x: 7, z: 1 },
@@ -296,6 +297,7 @@ export const CHAMBERS: LevelDefinition[] = [
     sentinels: [
       {
         id: 's1',
+        archetype: 'warden',
         hearing: 'high',
         patrol: [
           { x: 12, z: 2 },
@@ -413,7 +415,7 @@ export const CHAMBERS: LevelDefinition[] = [
       { id: 'r3', x: 11, z: 7, accepts: 'high', emits: 'high', links: [] },
     ],
     sentinels: [
-      { id: 's1', hearing: 'mid', patrol: [{ x: 11, z: 3 }, { x: 10, z: 3 }], facing: { x: -1, z: 0 } },
+      { id: 's1', archetype: 'hunter', hearing: 'mid', patrol: [{ x: 11, z: 3 }, { x: 10, z: 3 }], facing: { x: -1, z: 0 } },
       { id: 's2', hearing: 'low', patrol: [{ x: 5, z: 5 }, { x: 6, z: 5 }], facing: { x: 1, z: 0 } },
     ],
   },
