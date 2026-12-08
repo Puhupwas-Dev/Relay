@@ -25,6 +25,7 @@ const CHAR_TO_TILE: Record<string, TileKind> = {
   '~': 'moss',
   '*': 'crystal',
   ',': 'water',
+  '^': 'fragile',
   'E': 'exit',
 };
 
@@ -190,12 +191,16 @@ function moveSentinelToward(
 ): void {
   const step = nextStepToward(tiles, sentinel, goal);
   if (!step) return;
+  const previous = { x: sentinel.x, z: sentinel.z };
   sentinel.facing = {
     x: Math.sign(step.x - sentinel.x),
     z: Math.sign(step.z - sentinel.z),
   };
   sentinel.x = step.x;
   sentinel.z = step.z;
+  if (tileAt(tiles, previous.x, previous.z) === 'fragile') {
+    tiles[previous.z][previous.x] = 'void';
+  }
 }
 
 export function canTossTo(state: GameState, target: GridPos): boolean {
@@ -231,6 +236,9 @@ export function stepGame(state: GameState, action: PlayerAction): GameState {
     }
     next.player.x = tx;
     next.player.z = tz;
+    if (tileAt(next.tiles, state.player.x, state.player.z) === 'fragile') {
+      next.tiles[state.player.z][state.player.x] = 'void';
+    }
     if (tileAt(next.tiles, tx, tz) !== 'moss') {
       soundOrigin = { x: tx, z: tz };
       soundBand = 'low';

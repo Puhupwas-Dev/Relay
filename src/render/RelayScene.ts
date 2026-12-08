@@ -302,6 +302,13 @@ export class RelayScene {
       transparent: true,
       opacity: 0.88,
     });
+    const fragileMat = new THREE.MeshStandardMaterial({
+      color: 0x9878a9,
+      emissive: 0x311849,
+      emissiveIntensity: 0.58,
+      roughness: 0.3,
+      metalness: 0.18,
+    });
     const exitMat = new THREE.MeshStandardMaterial({
       color: 0x3be8d0,
       emissive: 0x146d64,
@@ -362,13 +369,15 @@ export class RelayScene {
               ? crystalMat
               : kind === 'water'
                 ? waterMat
+                : kind === 'fragile'
+                  ? fragileMat
               : kind === 'exit'
                 ? exitMat
                 : floorMat;
         const tile = new THREE.Mesh(tileGeo, mat);
         tile.position.set(x, -0.11, z);
         tile.receiveShadow = true;
-        tile.userData = { gridX: x, gridZ: z };
+        tile.userData = { gridX: x, gridZ: z, tileKind: kind, collapsing: false };
         this.boardGroup.add(tile);
         this.floorMeshes.push(tile);
       }
@@ -376,6 +385,14 @@ export class RelayScene {
   }
 
   public syncState(state: GameState): void {
+    for (const mesh of this.floorMeshes) {
+      const { gridX, gridZ, tileKind } = mesh.userData as { gridX: number; gridZ: number; tileKind: string };
+      if (tileKind !== 'fragile') continue;
+      if (state.tiles[gridZ]?.[gridX] === 'void' && !mesh.userData.collapsing) {
+        mesh.userData.collapsing = true;
+        mesh.userData.collapseAt = this.elapsed;
+      }
+    }
     this.desiredFocus.set(state.player.x, 0, state.player.z);
     const lastAction = state.actions.at(-1);
     if (lastAction?.type === 'move' && (lastAction.dx !== 0 || lastAction.dz !== 0)) {
@@ -590,6 +607,13 @@ export class RelayScene {
 
   public render(dt: number): void {
     this.elapsed += dt;
+    for (const mesh of this.floorMeshes) {
+      if (!mesh.userData.collapsing || !mesh.visible) continue;
+      const progress = Math.min(1, (this.elapsed - Number(mesh.userData.collapseAt)) / 0.36);
+      mesh.scale.y = Math.max(0.01, 1 - progress);
+      mesh.position.y = -0.11 - progress * 0.32;
+      if (progress >= 1) mesh.visible = false;
+    }
     const motion = this.reducedMotion ? 0.1 : 1;
     const ease = 1 - Math.exp(-dt * 5.5);
     this.focus.lerp(this.desiredFocus, ease);

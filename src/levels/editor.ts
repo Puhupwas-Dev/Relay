@@ -1,11 +1,11 @@
 import type { LevelDefinition, TileKind } from '../sim/types.ts';
 
-export type EditorTool = 'floor' | 'wall' | 'moss' | 'crystal' | 'water' | 'exit' | 'player' | 'relay' | 'sentinel';
+export type EditorTool = 'floor' | 'wall' | 'moss' | 'crystal' | 'water' | 'fragile' | 'exit' | 'player' | 'relay' | 'sentinel';
 
 const SYMBOL: Partial<Record<TileKind, string>> = {
-  floor: '.', wall: '#', moss: '~', crystal: '*', water: ',', exit: 'E',
+  floor: '.', wall: '#', moss: '~', crystal: '*', water: ',', fragile: '^', exit: 'E',
 };
-const WALKABLE = new Set(['.', '~', '*', ',', 'E']);
+const WALKABLE = new Set(['.', '~', '*', ',', '^', 'E']);
 
 export function createDraftLevel(): LevelDefinition {
   return {
@@ -68,7 +68,7 @@ export function validateDraftLevel(level: LevelDefinition): string[] {
     return [...errors, 'Puzzle entity limits were exceeded.'];
   }
   if (!Number.isFinite(level.parTurns) || level.parTurns < 1 || !Number.isFinite(level.noiseBudget) || level.noiseBudget < 0) errors.push('Turn par and noise budget must be valid non-negative numbers.');
-  if (level.rows.some((row) => [...row].some((cell) => !'#.~*,E'.includes(cell)))) errors.push('The grid contains an unknown tile.');
+  if (level.rows.some((row) => [...row].some((cell) => !'#.~*,^E'.includes(cell)))) errors.push('The grid contains an unknown tile.');
   const exits = level.rows.flatMap((row) => [...row].filter((cell) => cell === 'E')).length;
   if (exits !== 1) errors.push('Place exactly one exit tile.');
   const tile = (x: number, z: number) => level.rows[z]?.[x] ?? ' ';

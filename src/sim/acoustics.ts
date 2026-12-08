@@ -25,7 +25,7 @@ export function tileAt(tiles: TileKind[][], x: number, z: number): TileKind {
 
 export function isWalkable(tiles: TileKind[][], x: number, z: number): boolean {
   const t = tileAt(tiles, x, z);
-  return t === 'floor' || t === 'moss' || t === 'crystal' || t === 'water' || t === 'exit';
+  return t === 'floor' || t === 'moss' || t === 'crystal' || t === 'water' || t === 'fragile' || t === 'exit';
 }
 
 export function hasLineOfSound(tiles: TileKind[][], a: GridPos, b: GridPos): boolean {
@@ -95,7 +95,7 @@ export function effectiveRange(
   band: Band,
 ): number {
   const standing = tileAt(tiles, origin.x, origin.z);
-  const terrainDelta = standing === 'moss' ? -1 : standing === 'crystal' ? 1 : standing === 'water' ? 2 : 0;
+  const terrainDelta = standing === 'moss' ? -1 : standing === 'crystal' ? 1 : standing === 'water' ? 2 : standing === 'fragile' ? 1 : 0;
   return Math.max(1, BAND_RANGE[band] + terrainDelta);
 }
 

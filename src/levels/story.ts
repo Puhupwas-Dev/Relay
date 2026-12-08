@@ -16,6 +16,7 @@ export const CHAMBER_STORY: Record<string, ChamberStory> = {
   'chamber-09': { title: 'The tidal choir', logline: 'A slow underground tide carries low notes through the basin.', objective: 'Use the water channels and listen for the relay response.' },
   'chamber-10': { title: 'Switchback', logline: 'The flooded passage turns back on itself beneath the roots.', objective: 'Read the patrol and route each band through the wet corridor.' },
   'chamber-11': { title: 'The listening basin', logline: 'At the heart of the forest, every echo returns changed.', objective: 'Combine the learned bands, water paths, and door relay to escape.' },
+  'chamber-12': { title: 'The shiverwalk', logline: 'Violet plates crack under every passing foot and vanish behind the listener.', objective: 'Choose a route across the brittle shelf, then leave no path for the patrol to follow.' },
 };
 
 export function storyForChamber(id: string, name: string): ChamberStory {

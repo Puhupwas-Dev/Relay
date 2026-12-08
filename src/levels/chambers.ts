@@ -439,4 +439,30 @@ export const CHAMBERS: LevelDefinition[] = [
     doors: [{ id: 'd1', x: 12, z: 3, relayId: 'r3', band: 'high' }],
     sentinels: [{ id: 's1', hearing: 'high', patrol: [{ x: 12, z: 2 }, { x: 11, z: 2 }], facing: { x: -1, z: 0 } }],
   },
+  {
+    id: 'chamber-12',
+    name: '12 · The Shiverwalk',
+    parTurns: 19,
+    noiseBudget: 13,
+    width: 12,
+    height: 8,
+    rows: [
+      '############',
+      '#...#......#',
+      '#..^^^^....#',
+      '#..#..#....E',
+      '#..........#',
+      '#.##.......#',
+      '#....*.....#',
+      '############',
+    ],
+    playerStart: { x: 1, z: 5 },
+    relays: [
+      { id: 'r1', x: 5, z: 6, accepts: 'mid', emits: 'high', links: ['r2'] },
+      { id: 'r2', x: 9, z: 1, accepts: 'high', emits: 'high', links: [] },
+    ],
+    sentinels: [
+      { id: 's1', hearing: 'high', patrol: [{ x: 10, z: 3 }, { x: 10, z: 4 }], facing: { x: -1, z: 0 } },
+    ],
+  },
 ];

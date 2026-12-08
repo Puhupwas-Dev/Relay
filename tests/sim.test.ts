@@ -63,3 +63,57 @@ test('shared puzzle decoder rejects oversized grids and payloads', () => {
   assert.equal(decodePuzzleFragment(encodePuzzleFragment({ ...draft, width: 500, height: 500 })), null);
   assert.equal(decodePuzzleFragment(`#puzzle=${'A'.repeat(20_001)}`), null);
 });
+
+test('brittle floor is traversable and collapses behind the player', () => {
+  const level = {
+    ...CHAMBERS[0],
+    id: 'test-brittle-floor',
+    width: 7,
+    height: 5,
+    rows: ['#######', '#.....#', '#.^...#', '#....E#', '#######'],
+    playerStart: { x: 1, z: 2 },
+    relays: [],
+    sentinels: [],
+    doors: [],
+  };
+  const initial = createInitialState(level);
+  assert.equal(initial.tiles[2][2], 'fragile');
+  let state = stepGame(initial, { type: 'move', dx: 1, dz: 0 });
+  assert.equal(state.player.x, 2);
+  assert.equal(state.tiles[2][1], 'floor');
+  state = stepGame(state, { type: 'move', dx: 1, dz: 0 });
+  assert.equal(state.player.x, 3);
+  assert.equal(state.tiles[2][2], 'void');
+  const blocked = stepGame(state, { type: 'move', dx: -1, dz: 0 });
+  assert.equal(blocked, state);
+});
+
+test('patrolling sentinels also collapse brittle tiles when they leave', () => {
+  const level = {
+    ...CHAMBERS[0],
+    id: 'test-sentinel-brittle-floor',
+    width: 7,
+    height: 5,
+    rows: ['#######', '#.....#', '#..^..#', '#....E#', '#######'],
+    playerStart: { x: 1, z: 1 },
+    relays: [],
+    sentinels: [{ id: 's1', patrol: [{ x: 3, z: 2 }, { x: 4, z: 2 }] }],
+    doors: [],
+  };
+  const state = stepGame(createInitialState(level), { type: 'wait' });
+  assert.equal(state.sentinels[0].x, 4);
+  assert.equal(state.tiles[2][3], 'void');
+});
+
+test('brittle terrain can be placed and shared in the workshop', () => {
+  const draft = editDraftCell(createDraftLevel(), 3, 3, 'fragile');
+  assert.equal(draft.rows[3][3], '^');
+  assert.deepEqual(validateDraftLevel(draft), []);
+  assert.equal(decodePuzzleFragment(encodePuzzleFragment(draft))?.rows[3][3], '^');
+});
+
+test('brittle ground rings farther than ordinary floor', () => {
+  const state = createInitialState(CHAMBERS[0]);
+  state.tiles[5][5] = 'fragile';
+  assert.equal(effectiveRange(state.tiles, { x: 5, z: 5 }, 'mid'), 6);
+});

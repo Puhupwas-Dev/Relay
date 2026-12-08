@@ -62,7 +62,7 @@ let chapterCardOpen = false;
 
 const tutorialSteps = [
   { title: 'Listen to the chamber', text: 'Your goal is the glowing exit. The sentinel patrols and reacts to sounds it can hear.' },
-  { title: 'Move with care', text: 'Use WASD or the arrow keys. Moss muffles your footsteps; other floor can make a low-band sound.' },
+  { title: 'Move with care', text: 'Use WASD or the arrow keys. Moss muffles your footsteps; brittle violet plates collapse after you leave them.' },
   { title: 'Choose an echo band', text: 'Low, mid, and high pulses travel differently. Relays only accept their marked band and may forward a new one.' },
   { title: 'Route the sound', text: 'Pulse with Space or click a reachable tile to toss an echo. Watch the rings and glowing relay links to see where it travels.' },
   { title: 'Read the sentinel', text: 'Amber means it is investigating a sound. Red means it has spotted you. Use Undo or Reset to try another route.' },
@@ -155,7 +155,7 @@ viewport.appendChild(editorPanel);
 function drawEditor(): void {
   const tools: [EditorTool, string][] = [
     ['wall', 'Wall'], ['floor', 'Floor'], ['moss', 'Moss'], ['crystal', 'Crystal'],
-    ['water', 'Water'], ['exit', 'Exit'], ['player', 'Player'], ['relay', 'Relay'], ['sentinel', 'Sentinel'],
+    ['water', 'Water'], ['fragile', 'Brittle'], ['exit', 'Exit'], ['player', 'Player'], ['relay', 'Relay'], ['sentinel', 'Sentinel'],
   ];
   editorPanel.innerHTML = `<div class="editor-heading"><div><span>PUZZLE WORKSHOP</span><h2 id="editor-title">Build a chamber</h2></div><button data-editor="close" aria-label="Close workshop">×</button></div>
     <label class="editor-name">Chamber name <input id="editor-name" maxlength="48" value="${escapeHtml(draftLevel.name)}" /></label>
