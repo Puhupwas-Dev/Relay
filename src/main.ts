@@ -246,20 +246,22 @@ settingsPanel.querySelector<HTMLInputElement>('#camera-distance')?.addEventListe
   settingsPanel.querySelector('label[for="camera-distance"] output')!.textContent = viewSettings.distance.toFixed(1);
 });
 
-function loadChamber(idx: number): void {
+function loadChamber(idx: number, showFieldRecord = true): void {
   chamberIndex = (idx + ALL_CHAMBERS.length) % ALL_CHAMBERS.length;
   state = createInitialState(ALL_CHAMBERS[chamberIndex]);
   history = [];
   notice = '';
-  chapterCardOpen = true;
-  const story = storyForChamber(state.levelId, state.levelName);
-  chapterCard.innerHTML = `<span>FIELD RECORD · CHAMBER ${String(chamberIndex + 1).padStart(2, '0')}</span>
-    <h2>${escapeHtml(story.title)}</h2><p>${escapeHtml(story.logline)}</p><strong>OBJECTIVE</strong><p>${escapeHtml(story.objective)}</p>
-    <button class="active" aria-label="Dismiss field record">Enter chamber</button>`;
-  chapterCard.querySelector('button')?.addEventListener('click', () => {
-    chapterCardOpen = false;
-    chapterCard.hidden = true;
-  });
+  chapterCardOpen = showFieldRecord;
+  if (showFieldRecord) {
+    const story = storyForChamber(state.levelId, state.levelName);
+    chapterCard.innerHTML = `<span>FIELD RECORD · CHAMBER ${String(chamberIndex + 1).padStart(2, '0')}</span>
+      <h2>${escapeHtml(story.title)}</h2><p>${escapeHtml(story.logline)}</p><strong>OBJECTIVE</strong><p>${escapeHtml(story.objective)}</p>
+      <button class="active" aria-label="Dismiss field record">Enter chamber</button>`;
+    chapterCard.querySelector('button')?.addEventListener('click', () => {
+      chapterCardOpen = false;
+      chapterCard.hidden = true;
+    });
+  }
   scene.buildBoard(state);
   scene.syncState(state);
   renderHud();
@@ -401,8 +403,8 @@ function renderHud(): void {
 
   const actions: [string, () => void][] = [
     ['How to play', () => { tutorialIndex = 0; tutorial.hidden = false; renderTutorial(); }],
-    ['Settings', () => { settingsPanel.hidden = !settingsPanel.hidden; }],
-    ['Level Lab', () => { editorPanel.hidden = !editorPanel.hidden; if (!editorPanel.hidden) drawEditor(); }],
+    ['Settings', () => { editorPanel.hidden = true; settingsPanel.hidden = !settingsPanel.hidden; }],
+    ['Level Lab', () => { settingsPanel.hidden = true; editorPanel.hidden = !editorPanel.hidden; if (!editorPanel.hidden) drawEditor(); }],
     ['Pulse (Space)', () => dispatch({ type: 'pulse', band: state.selectedBand })],
     ['Wait (.)', () => dispatch({ type: 'wait' })],
     [
@@ -415,7 +417,7 @@ function renderHud(): void {
         renderHud();
       },
     ],
-    ['Reset (R)', () => loadChamber(chamberIndex)],
+    ['Reset (R)', () => loadChamber(chamberIndex, false)],
     ['Next (N)', () => loadChamber(chamberIndex + 1)],
     ['Copy Replay', copyReplay],
     ['Load Replay', loadReplayPrompt],
@@ -486,7 +488,7 @@ window.addEventListener('keydown', (e) => {
       scene.syncState(state);
       renderHud();
     }
-  } else if (key === 'r') loadChamber(chamberIndex);
+  } else if (key === 'r') loadChamber(chamberIndex, false);
   else if (key === 'n') loadChamber(chamberIndex + 1);
   else if (key === 'p') loadChamber(chamberIndex - 1);
 });
