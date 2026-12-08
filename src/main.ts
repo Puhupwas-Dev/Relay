@@ -5,6 +5,7 @@ import { dailySeed, generateChamber } from './levels/generator.ts';
 import { RelayScene } from './render/RelayScene.ts';
 import { canTossTo, createInitialState, stepGame } from './sim/engine.ts';
 import { parseReplay, serializeReplay, verifyReplay } from './sim/replay.ts';
+import { gradeClear } from './sim/scoring.ts';
 import type { Band, GameState, LevelDefinition, PlayerAction } from './sim/types.ts';
 
 const root = document.getElementById('app');
@@ -149,6 +150,15 @@ function dispatch(action: PlayerAction): void {
     const progress = JSON.parse(localStorage.getItem(key) ?? '{}') as Record<string, number>;
     progress[state.levelId] = Math.min(progress[state.levelId] ?? Infinity, state.turn);
     localStorage.setItem(key, JSON.stringify(progress));
+    const grades = JSON.parse(localStorage.getItem('relay-campaign-grades') ?? '{}') as Record<string, number>;
+    grades[state.levelId] = Math.max(grades[state.levelId] ?? 0, gradeClear(state).stars);
+    localStorage.setItem('relay-campaign-grades', JSON.stringify(grades));
+  } else if (state.lastEvents.length > 0) {
+    const relayNames = state.lastEvents.flatMap((event) => event.viaRelayIds);
+    const investigating = state.sentinels.some((sentinel) => sentinel.mode === 'investigate');
+    notice = relayNames.length > 0
+      ? `Echo forwarded by ${[...new Set(relayNames)].join(', ')}${investigating ? ' · sentinel investigating' : ''}.`
+      : `Pulse travelled ${state.lastEvents.length} sound path${state.lastEvents.length === 1 ? '' : 's'}${investigating ? ' · sentinel investigating' : ''}.`;
   }
   renderHud();
 }
@@ -202,6 +212,7 @@ function loadReplayPrompt(): void {
 function renderHud(): void {
   const quietFlag =
     state.noiseSpent <= state.noiseBudget ? 'Quiet OK' : 'Over noise budget';
+  const grade = state.status === 'won' ? gradeClear(state) : null;
   hud.innerHTML = `
     <div class="pill">
       <strong>Relay</strong>
@@ -219,7 +230,7 @@ function renderHud(): void {
     banner.textContent = notice;
   } else if (state.status === 'won') {
     banner.hidden = false;
-    banner.textContent = `Chamber cleared in ${state.turn} turns (${quietFlag}). Press N for next.`;
+    banner.textContent = `${grade?.label}: ${'★'.repeat(grade?.stars ?? 1)}${'☆'.repeat(3 - (grade?.stars ?? 1))}. ${grade?.withinNoise ? 'Noise budget met' : 'Noise budget exceeded'}${grade?.withinPar ? ' · par met' : ' · over par'}. Press N for next or R to improve.`;
   } else if (state.status === 'caught') {
     banner.hidden = false;
     banner.textContent = 'Detected by sentinel. Press Z to undo or R to reset.';
@@ -228,6 +239,7 @@ function renderHud(): void {
   }
 
   controls.innerHTML = '';
+  const grades = JSON.parse(localStorage.getItem('relay-campaign-grades') ?? '{}') as Record<string, number>;
   const selector = document.createElement('select');
   selector.className = 'level-select';
   selector.setAttribute('aria-label', 'Select chamber');
@@ -235,7 +247,8 @@ function renderHud(): void {
     const option = document.createElement('option');
     option.value = String(index);
     const best = (JSON.parse(localStorage.getItem('relay-campaign-v1') ?? '{}') as Record<string, number>)[chamber.id];
-    option.textContent = `${best ? '✓ ' : ''}${chamber.name}${best ? ` · best ${best}` : ''}`;
+    const stars = grades[chamber.id] ? ` · ${'★'.repeat(grades[chamber.id])}` : '';
+    option.textContent = `${best ? '✓ ' : ''}${chamber.name}${best ? ` · best ${best}` : ''}${stars}`;
     option.selected = index === chamberIndex;
     selector.appendChild(option);
   });

@@ -3,6 +3,7 @@ import test from 'node:test';
 import { effectiveRange, propagateSound } from '../src/sim/acoustics.ts';
 import { CHAMBERS } from '../src/levels/chambers.ts';
 import { createInitialState, stepGame } from '../src/sim/engine.ts';
+import { gradeClear } from '../src/sim/scoring.ts';
 
 test('crystal amplifies and moss dampens effective range', () => {
   const state = createInitialState(CHAMBERS[0]);
@@ -31,4 +32,11 @@ test('overloaded relay stops forwarding until cooldown clears', () => {
     'mid',
   );
   assert.equal(triggeredRelayIds.length, 0);
+});
+
+test('clear grades distinguish noisy, quiet, and par clears', () => {
+  const state = createInitialState(CHAMBERS[0]);
+  assert.equal(gradeClear({ ...state, turn: 10, noiseSpent: 11 }).stars, 1);
+  assert.equal(gradeClear({ ...state, turn: 12, noiseSpent: 10 }).stars, 2);
+  assert.equal(gradeClear({ ...state, turn: 11, noiseSpent: 10 }).stars, 3);
 });
