@@ -4,7 +4,7 @@ import { effectiveRange, propagateSound } from '../src/sim/acoustics.ts';
 import { CHAMBERS } from '../src/levels/chambers.ts';
 import { createInitialState, stepGame } from '../src/sim/engine.ts';
 import { gradeClear } from '../src/sim/scoring.ts';
-import { createDraftLevel, editDraftCell, validateDraftLevel } from '../src/levels/editor.ts';
+import { createDraftLevel, decodePuzzleFragment, editDraftCell, encodePuzzleFragment, validateDraftLevel } from '../src/levels/editor.ts';
 
 test('crystal amplifies and moss dampens effective range', () => {
   const state = createInitialState(CHAMBERS[0]);
@@ -48,4 +48,12 @@ test('workshop draft validates and supports moving the exit', () => {
   const edited = editDraftCell(draft, 9, 6, 'exit');
   assert.equal(validateDraftLevel(edited).some((error) => error.includes('exactly one exit')), false);
   assert.equal(edited.rows[6][9], 'E');
+});
+
+test('shared puzzle links round-trip Unicode chamber names', () => {
+  const draft = { ...createDraftLevel(), name: 'Echoes — Mycelium' };
+  const decoded = decodePuzzleFragment(encodePuzzleFragment(draft));
+  assert.equal(decoded?.name, draft.name);
+  assert.equal(decoded?.id, 'custom-workshop');
+  assert.equal(decodePuzzleFragment('#puzzle=broken'), null);
 });

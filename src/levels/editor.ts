@@ -66,3 +66,25 @@ export function validateDraftLevel(level: LevelDefinition): string[] {
   if (level.sentinels.some((sentinel) => sentinel.patrol.some((point) => !WALKABLE.has(tile(point.x, point.z))))) errors.push('Every sentinel patrol point must be on a walkable tile.');
   return errors;
 }
+
+export function encodePuzzleFragment(level: LevelDefinition): string {
+  const bytes = new TextEncoder().encode(JSON.stringify({ version: 1, level }));
+  let binary = '';
+  for (const byte of bytes) binary += String.fromCharCode(byte);
+  return `#puzzle=${btoa(binary).replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/u, '')}`;
+}
+
+export function decodePuzzleFragment(hash: string): LevelDefinition | null {
+  const match = /^#puzzle=([A-Za-z0-9_-]+)$/u.exec(hash);
+  if (!match) return null;
+  try {
+    const base64 = match[1].replaceAll('-', '+').replaceAll('_', '/');
+    const binary = atob(base64.padEnd(Math.ceil(base64.length / 4) * 4, '='));
+    const bytes = Uint8Array.from(binary, (character) => character.charCodeAt(0));
+    const payload = JSON.parse(new TextDecoder().decode(bytes)) as { version: number; level: LevelDefinition };
+    if (payload.version !== 1 || validateDraftLevel(payload.level).length > 0) return null;
+    return { ...payload.level, id: 'custom-workshop' };
+  } catch {
+    return null;
+  }
+}

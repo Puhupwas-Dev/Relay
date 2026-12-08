@@ -3,7 +3,7 @@ import { AcousticSynth } from './audio/synth.ts';
 import { CHAMBERS } from './levels/chambers.ts';
 import { dailySeed, generateChamber } from './levels/generator.ts';
 import { storyForChamber } from './levels/story.ts';
-import { createDraftLevel, editDraftCell, validateDraftLevel } from './levels/editor.ts';
+import { createDraftLevel, decodePuzzleFragment, editDraftCell, encodePuzzleFragment, validateDraftLevel } from './levels/editor.ts';
 import type { EditorTool } from './levels/editor.ts';
 import { RelayScene } from './render/RelayScene.ts';
 import { canTossTo, createInitialState, stepGame } from './sim/engine.ts';
@@ -127,11 +127,20 @@ const ALL_CHAMBERS: LevelDefinition[] = [
   generateChamber(224737, CHAMBERS.length + 2),
 ];
 
+let draftLevel = (JSON.parse(localStorage.getItem('relay-custom-draft') ?? 'null') as LevelDefinition | null) ?? createDraftLevel();
+let initialChamberIndex = 0;
+const linkedPuzzle = decodePuzzleFragment(window.location.hash);
+if (linkedPuzzle) {
+  draftLevel = linkedPuzzle;
+  localStorage.setItem('relay-custom-draft', JSON.stringify(linkedPuzzle));
+  ALL_CHAMBERS.push(linkedPuzzle);
+  initialChamberIndex = ALL_CHAMBERS.length - 1;
+}
+
 let chamberIndex = 0;
 let state: GameState = createInitialState(ALL_CHAMBERS[chamberIndex]);
 let history: GameState[] = [];
 let notice = '';
-let draftLevel = JSON.parse(localStorage.getItem('relay-custom-draft') ?? 'null') as LevelDefinition | null ?? createDraftLevel();
 let activeEditorTool: EditorTool = 'wall';
 const editorPanel = document.createElement('section');
 editorPanel.className = 'editor-card';
@@ -154,7 +163,7 @@ function drawEditor(): void {
           : draftLevel.sentinels.some((sentinel) => sentinel.patrol[0]?.x === x && sentinel.patrol[0]?.z === z) ? 'S' : cell;
       return `<button data-cell="${x},${z}" aria-label="Row ${z + 1}, column ${x + 1}: ${mark}">${mark}</button>`;
     }).join('')).join('')}</div>
-    <div class="editor-footer"><button data-editor="reset">Reset draft</button><button data-editor="play" class="active">Save & playtest</button></div>
+    <div class="editor-footer"><button data-editor="reset">Reset draft</button><button data-editor="share">Copy share link</button><button data-editor="play" class="active">Save & playtest</button></div>
     <div class="editor-errors" aria-live="polite"></div>`;
   editorPanel.querySelector<HTMLInputElement>('#editor-name')?.addEventListener('change', (event) => {
     draftLevel.name = (event.currentTarget as HTMLInputElement).value.trim() || 'Mycelium Workshop';
@@ -175,6 +184,22 @@ function drawEditor(): void {
     draftLevel = createDraftLevel();
     localStorage.setItem('relay-custom-draft', JSON.stringify(draftLevel));
     drawEditor();
+  });
+  editorPanel.querySelector('[data-editor="share"]')?.addEventListener('click', async () => {
+    const errors = validateDraftLevel(draftLevel);
+    const errorsNode = editorPanel.querySelector('.editor-errors');
+    if (errors.length) {
+      if (errorsNode) errorsNode.textContent = errors.join(' ');
+      return;
+    }
+    const link = `${window.location.origin}${window.location.pathname}${encodePuzzleFragment(draftLevel)}`;
+    try {
+      await navigator.clipboard.writeText(link);
+      notice = 'Puzzle link copied. Anyone opening it can play this chamber.';
+      renderHud();
+    } catch {
+      if (errorsNode) errorsNode.textContent = `Copy this link: ${link}`;
+    }
   });
   editorPanel.querySelector('[data-editor="play"]')?.addEventListener('click', () => {
     const errors = validateDraftLevel(draftLevel);
@@ -475,7 +500,7 @@ viewport.addEventListener('click', (e) => {
 
 window.addEventListener('resize', () => scene.resize());
 
-loadChamber(0);
+loadChamber(initialChamberIndex);
 renderTutorial();
 
 let last = performance.now();
