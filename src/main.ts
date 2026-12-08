@@ -3,6 +3,8 @@ import { AcousticSynth } from './audio/synth.ts';
 import { CHAMBERS } from './levels/chambers.ts';
 import { dailySeed, generateChamber } from './levels/generator.ts';
 import { storyForChamber } from './levels/story.ts';
+import { createDraftLevel, editDraftCell, validateDraftLevel } from './levels/editor.ts';
+import type { EditorTool } from './levels/editor.ts';
 import { RelayScene } from './render/RelayScene.ts';
 import { canTossTo, createInitialState, stepGame } from './sim/engine.ts';
 import { parseReplay, serializeReplay, verifyReplay } from './sim/replay.ts';
@@ -129,6 +131,67 @@ let chamberIndex = 0;
 let state: GameState = createInitialState(ALL_CHAMBERS[chamberIndex]);
 let history: GameState[] = [];
 let notice = '';
+let draftLevel = JSON.parse(localStorage.getItem('relay-custom-draft') ?? 'null') as LevelDefinition | null ?? createDraftLevel();
+let activeEditorTool: EditorTool = 'wall';
+const editorPanel = document.createElement('section');
+editorPanel.className = 'editor-card';
+editorPanel.hidden = true;
+editorPanel.setAttribute('aria-labelledby', 'editor-title');
+viewport.appendChild(editorPanel);
+
+function drawEditor(): void {
+  const tools: [EditorTool, string][] = [
+    ['wall', 'Wall'], ['floor', 'Floor'], ['moss', 'Moss'], ['crystal', 'Crystal'],
+    ['water', 'Water'], ['exit', 'Exit'], ['player', 'Player'], ['relay', 'Relay'], ['sentinel', 'Sentinel'],
+  ];
+  editorPanel.innerHTML = `<div class="editor-heading"><div><span>PUZZLE WORKSHOP</span><h2 id="editor-title">Build a chamber</h2></div><button data-editor="close" aria-label="Close workshop">×</button></div>
+    <label class="editor-name">Chamber name <input id="editor-name" maxlength="48" value="${draftLevel.name.replaceAll('"', '&quot;')}" /></label>
+    <p class="editor-help">Choose a brush, then tap a tile. Place a player, one relay, a sentinel patrol, and exactly one exit.</p>
+    <div class="editor-tools">${tools.map(([id, label]) => `<button data-tool="${id}" class="${activeEditorTool === id ? 'active' : ''}">${label}</button>`).join('')}</div>
+    <div class="editor-grid" style="--editor-columns:${draftLevel.width}">${draftLevel.rows.map((row, z) => [...row].map((cell, x) => {
+      const mark = draftLevel.playerStart.x === x && draftLevel.playerStart.z === z ? 'P'
+        : draftLevel.relays.some((relay) => relay.x === x && relay.z === z) ? 'R'
+          : draftLevel.sentinels.some((sentinel) => sentinel.patrol[0]?.x === x && sentinel.patrol[0]?.z === z) ? 'S' : cell;
+      return `<button data-cell="${x},${z}" aria-label="Row ${z + 1}, column ${x + 1}: ${mark}">${mark}</button>`;
+    }).join('')).join('')}</div>
+    <div class="editor-footer"><button data-editor="reset">Reset draft</button><button data-editor="play" class="active">Save & playtest</button></div>
+    <div class="editor-errors" aria-live="polite"></div>`;
+  editorPanel.querySelector<HTMLInputElement>('#editor-name')?.addEventListener('change', (event) => {
+    draftLevel.name = (event.currentTarget as HTMLInputElement).value.trim() || 'Mycelium Workshop';
+    localStorage.setItem('relay-custom-draft', JSON.stringify(draftLevel));
+  });
+  editorPanel.querySelectorAll<HTMLButtonElement>('[data-tool]').forEach((button) => button.addEventListener('click', () => {
+    activeEditorTool = button.dataset.tool as EditorTool;
+    drawEditor();
+  }));
+  editorPanel.querySelectorAll<HTMLButtonElement>('[data-cell]').forEach((button) => button.addEventListener('click', () => {
+    const [x, z] = (button.dataset.cell ?? '').split(',').map(Number);
+    draftLevel = editDraftCell(draftLevel, x, z, activeEditorTool);
+    localStorage.setItem('relay-custom-draft', JSON.stringify(draftLevel));
+    drawEditor();
+  }));
+  editorPanel.querySelector('[data-editor="close"]')?.addEventListener('click', () => { editorPanel.hidden = true; });
+  editorPanel.querySelector('[data-editor="reset"]')?.addEventListener('click', () => {
+    draftLevel = createDraftLevel();
+    localStorage.setItem('relay-custom-draft', JSON.stringify(draftLevel));
+    drawEditor();
+  });
+  editorPanel.querySelector('[data-editor="play"]')?.addEventListener('click', () => {
+    const errors = validateDraftLevel(draftLevel);
+    const errorsNode = editorPanel.querySelector('.editor-errors');
+    if (errors.length) {
+      if (errorsNode) errorsNode.textContent = errors.join(' ');
+      return;
+    }
+    const custom = { ...draftLevel, id: 'custom-workshop' };
+    const existing = ALL_CHAMBERS.findIndex((chamber) => chamber.id === custom.id);
+    if (existing >= 0) ALL_CHAMBERS[existing] = custom;
+    else ALL_CHAMBERS.push(custom);
+    editorPanel.hidden = true;
+    loadChamber(ALL_CHAMBERS.findIndex((chamber) => chamber.id === custom.id));
+  });
+}
+drawEditor();
 const settingsPanel = document.createElement('section');
 settingsPanel.className = 'settings-card';
 settingsPanel.hidden = true;
@@ -310,6 +373,7 @@ function renderHud(): void {
   const actions: [string, () => void][] = [
     ['How to play', () => { tutorialIndex = 0; tutorial.hidden = false; renderTutorial(); }],
     ['Settings', () => { settingsPanel.hidden = !settingsPanel.hidden; }],
+    ['Level Lab', () => { editorPanel.hidden = !editorPanel.hidden; if (!editorPanel.hidden) drawEditor(); }],
     ['Pulse (Space)', () => dispatch({ type: 'pulse', band: state.selectedBand })],
     ['Wait (.)', () => dispatch({ type: 'wait' })],
     [

@@ -55,6 +55,22 @@ button.active { border-color: var(--mint); color: var(--mint); background: #1643
 .settings-card label output { color: var(--mint); font-family: ui-monospace, monospace; }
 .settings-card input[type="range"] { width: 100%; accent-color: var(--mint); }
 .settings-card p { margin: 12px 0 0; color: #8fa9ab; font-size: 11px; line-height: 1.5; }
+.editor-card { position: absolute; z-index: 6; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(600px, calc(100vw - 24px)); max-height: min(88vh, 760px); overflow: auto; padding: 18px; border: 1px solid #72f5d455; border-radius: 18px; background: #07161ef5; box-shadow: 0 24px 90px #000c; backdrop-filter: blur(22px); }
+.editor-card[hidden] { display: none; }
+.editor-heading, .editor-footer { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.editor-heading span { color: var(--mint); font: 800 9px ui-monospace, monospace; letter-spacing: .16em; }
+.editor-heading h2 { margin: 4px 0 12px; font-size: 20px; }
+.editor-heading > button { min-width: 34px; padding: 4px; font-size: 20px; }
+.editor-name { display: grid; gap: 6px; color: #b8d0d0; font-size: 11px; }
+.editor-name input { min-height: 36px; padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; background: #10232b; color: var(--text); font: inherit; }
+.editor-help { color: #93adaf; font-size: 11px; line-height: 1.5; }
+.editor-tools { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0; }
+.editor-tools button { padding: 6px 8px; font-size: 10px; }
+.editor-grid { display: grid; grid-template-columns: repeat(var(--editor-columns), minmax(22px, 1fr)); gap: 3px; width: min(100%, calc(var(--editor-columns) * 36px)); margin: 12px auto; }
+.editor-grid button { min-width: 0; min-height: 27px; padding: 0; border-radius: 5px; font: 800 11px ui-monospace, monospace; }
+.editor-grid button[aria-label*=" #"] { color: #81949d; }
+.editor-footer { justify-content: flex-end; margin-top: 12px; }
+.editor-errors { min-height: 16px; margin-top: 8px; color: #ff9d91; font-size: 11px; }
 .touch-pad { display: none; position: absolute; right: max(18px, env(safe-area-inset-right)); bottom: calc(max(16px, env(safe-area-inset-bottom)) + 84px); width: 142px; height: 142px; grid-template: repeat(3, 1fr) / repeat(3, 1fr); gap: 4px; }
 .touch-pad button { min-height: 0; padding: 0; border-radius: 14px; background: #0a1a22c9; color: var(--mint); font-size: 22px; touch-action: manipulation; backdrop-filter: blur(10px); }
 .touch-up { grid-area: 1 / 2; } .touch-left { grid-area: 2 / 1; } .touch-down { grid-area: 2 / 2; } .touch-right { grid-area: 2 / 3; }
@@ -71,6 +87,9 @@ button.active { border-color: var(--mint); color: var(--mint); background: #1643
   .tutorial-card p { font-size: 13px; }
   .chapter-card { top: 96px; right: 8px; padding: 12px 14px; width: min(290px, calc(100vw - 16px)); }
   .settings-card { right: 8px; bottom: calc(max(12px, env(safe-area-inset-bottom)) + 245px); }
+  .editor-card { padding: 13px; }
+  .editor-grid { gap: 2px; width: 100%; }
+  .editor-grid button { min-height: 23px; font-size: 9px; }
 }
 @media (max-width: 390px) {
   .controls { gap: 4px; }

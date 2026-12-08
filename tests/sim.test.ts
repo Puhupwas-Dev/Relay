@@ -4,6 +4,7 @@ import { effectiveRange, propagateSound } from '../src/sim/acoustics.ts';
 import { CHAMBERS } from '../src/levels/chambers.ts';
 import { createInitialState, stepGame } from '../src/sim/engine.ts';
 import { gradeClear } from '../src/sim/scoring.ts';
+import { createDraftLevel, editDraftCell, validateDraftLevel } from '../src/levels/editor.ts';
 
 test('crystal amplifies and moss dampens effective range', () => {
   const state = createInitialState(CHAMBERS[0]);
@@ -39,4 +40,12 @@ test('clear grades distinguish noisy, quiet, and par clears', () => {
   assert.equal(gradeClear({ ...state, turn: 10, noiseSpent: 11 }).stars, 1);
   assert.equal(gradeClear({ ...state, turn: 12, noiseSpent: 10 }).stars, 2);
   assert.equal(gradeClear({ ...state, turn: 11, noiseSpent: 10 }).stars, 3);
+});
+
+test('workshop draft validates and supports moving the exit', () => {
+  const draft = createDraftLevel();
+  assert.deepEqual(validateDraftLevel(draft), []);
+  const edited = editDraftCell(draft, 9, 6, 'exit');
+  assert.equal(validateDraftLevel(edited).some((error) => error.includes('exactly one exit')), false);
+  assert.equal(edited.rows[6][9], 'E');
 });
