@@ -17,6 +17,18 @@ export const CHAMBER_STORY: Record<string, ChamberStory> = {
   'chamber-10': { title: 'Switchback', logline: 'The flooded passage turns back on itself beneath the roots.', objective: 'Read the patrol and route each band through the wet corridor.' },
   'chamber-11': { title: 'The listening basin', logline: 'At the heart of the forest, every echo returns changed.', objective: 'Combine the learned bands, water paths, and door relay to escape.' },
   'chamber-12': { title: 'The shiverwalk', logline: 'Violet plates crack under every passing foot and vanish behind the listener.', objective: 'Choose a route across the brittle shelf, recover the field fragments, then leave no path for the patrol to follow.' },
+  'chamber-13': { title: 'The bellflower loom', logline: 'Resonant blossoms are threaded into a relay network beneath a glass canopy.', objective: 'Read the warden’s relay-bound hearing and collect the fragments along the outer root.' },
+  'chamber-14': { title: 'The slackwater atlas', logline: 'A submerged map changes its reach with the level of the basin.', objective: 'Use the tide indicator to choose when to send a sound through the flooded channel.' },
+  'chamber-15': { title: 'A hunter in the glass', logline: 'A long-sighted hunter patrols while a blind listener guards the lower path.', objective: 'Break the two sentinels’ line of sight and keep movement noise low.' },
+  'chamber-16': { title: 'The broken viaduct', logline: 'A brittle shelf spans the gap between two still galleries.', objective: 'Cross the violet plates with a route that does not leave a bridge behind.' },
+  'chamber-17': { title: 'Choir below the silt', logline: 'Two guardians listen to separate ranges as water climbs around the relay bed.', objective: 'Time a routed echo with the tide and avoid both the hunter and the warden.' },
+  'chamber-18': { title: 'The patient listener', logline: 'A blind sentinel waits where the exposed root narrows to one careful crossing.', objective: 'Crouch for silent steps, then use a pulse to draw the listener away.' },
+  'chamber-19': { title: 'Fracture garden', logline: 'A field of brittle growth breaks apart under the hunter’s searching gaze.', objective: 'Find a path that gathers both fragments and keeps the hunter facing away.' },
+  'chamber-20': { title: 'A door made of rain', logline: 'The basin carries each note farther as the underground tide rises.', objective: 'Watch the rising and flood phases before routing your echo through the water.' },
+  'chamber-21': { title: 'The amber pursuit', logline: 'Two echo hunters patrol the same open gallery from opposite ends.', objective: 'Use the relay chain to redirect their attention before crossing the exposed center.' },
+  'chamber-22': { title: 'Archive of small echoes', logline: 'Fragments lie near two patrol routes where only brief quiet windows remain.', objective: 'Recover the archive fragments without making a sound that gives away your crossing.' },
+  'chamber-23': { title: 'The long root', logline: 'A relay warden waits at the far end of a root that seems to keep the sound alive.', objective: 'Send a compatible note into the network and use the broken branch as cover.' },
+  'chamber-24': { title: 'Last resonance', logline: 'A final hunter and warden guard a flooded route across a brittle island.', objective: 'Combine crouching, relay routing, fragment recovery, and tide timing to leave the basin.' },
 };
 
 export function storyForChamber(id: string, name: string): ChamberStory {

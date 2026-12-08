@@ -1,12 +1,14 @@
 import { isWalkable } from '../src/sim/acoustics.ts';
 import { CHAMBERS } from '../src/levels/chambers.ts';
+import { EXPANSION_CHAMBERS } from '../src/levels/expansion.ts';
 import { dailySeed, generateChamber } from '../src/levels/generator.ts';
 import { createInitialState } from '../src/sim/engine.ts';
 
 const suite = [
   ...CHAMBERS,
-  generateChamber(dailySeed(), CHAMBERS.length + 1),
-  generateChamber(224737, CHAMBERS.length + 2),
+  ...EXPANSION_CHAMBERS,
+  generateChamber(dailySeed(), CHAMBERS.length + EXPANSION_CHAMBERS.length + 1),
+  generateChamber(224737, CHAMBERS.length + EXPANSION_CHAMBERS.length + 2),
 ];
 
 let failed = false;

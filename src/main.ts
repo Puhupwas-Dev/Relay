@@ -1,6 +1,7 @@
 import './style.css';
 import { AcousticSynth } from './audio/synth.ts';
 import { CHAMBERS } from './levels/chambers.ts';
+import { EXPANSION_CHAMBERS } from './levels/expansion.ts';
 import { dailySeed, generateChamber } from './levels/generator.ts';
 import { storyForChamber } from './levels/story.ts';
 import { createDraftLevel, decodePuzzleFragment, editDraftCell, encodePuzzleFragment, validateDraftLevel } from './levels/editor.ts';
@@ -140,8 +141,9 @@ if ('serviceWorker' in navigator && import.meta.env.PROD) {
 
 const ALL_CHAMBERS: LevelDefinition[] = [
   ...CHAMBERS,
-  generateChamber(dailySeed(), CHAMBERS.length + 1),
-  generateChamber(224737, CHAMBERS.length + 2),
+  ...EXPANSION_CHAMBERS,
+  generateChamber(dailySeed(), CHAMBERS.length + EXPANSION_CHAMBERS.length + 1),
+  generateChamber(224737, CHAMBERS.length + EXPANSION_CHAMBERS.length + 2),
 ];
 
 let draftLevel = (JSON.parse(localStorage.getItem('relay-custom-draft') ?? 'null') as LevelDefinition | null) ?? createDraftLevel();

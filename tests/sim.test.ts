@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { effectiveRange, propagateSound } from '../src/sim/acoustics.ts';
 import { CHAMBERS } from '../src/levels/chambers.ts';
+import { EXPANSION_CHAMBERS } from '../src/levels/expansion.ts';
 import { cloneState, createInitialState, runReplay, stepGame } from '../src/sim/engine.ts';
 import { gradeClear } from '../src/sim/scoring.ts';
 import { availableChallengeCount, earnedChallenges, evaluateChallenges } from '../src/sim/challenges.ts';
@@ -283,6 +284,17 @@ test('chamber state updates its tide on the action turn and undo can restore it'
   state = stepGame(state, { type: 'wait' });
   assert.equal(state.tidePhase, 'rising');
   assert.equal(history[1].tidePhase, 'slack');
+});
+
+test('campaign expansion adds twelve unique authored chambers and mixes mechanics', () => {
+  assert.equal(EXPANSION_CHAMBERS.length, 12);
+  assert.equal(new Set(EXPANSION_CHAMBERS.map((chamber) => chamber.id)).size, 12);
+  assert.deepEqual(EXPANSION_CHAMBERS.map((chamber) => chamber.id), Array.from({ length: 12 }, (_, index) => `chamber-${String(index + 13).padStart(2, '0')}`));
+  assert.ok(EXPANSION_CHAMBERS.some((chamber) => chamber.tideCycle !== undefined));
+  assert.ok(EXPANSION_CHAMBERS.some((chamber) => chamber.rows.some((row) => row.includes('^'))));
+  assert.ok(EXPANSION_CHAMBERS.some((chamber) => chamber.rows.some((row) => row.includes(','))));
+  assert.ok(EXPANSION_CHAMBERS.some((chamber) => chamber.sentinels.some((sentinel) => sentinel.archetype === 'warden')));
+  assert.ok(EXPANSION_CHAMBERS.every((chamber) => chamber.relics?.length === 2));
 });
 
 test('replay theatre seeks and steps within the run boundaries', () => {
