@@ -35,11 +35,14 @@ export class RelayScene {
   private particleMaterial?: THREE.PointsMaterial;
   private elapsed = 0;
   private playerActor?: THREE.Group;
+  private playerLimbs: THREE.Object3D[] = [];
   private playerVisualPosition = new THREE.Vector3();
   private playerTarget = new THREE.Vector3();
   private hasPlayerVisualPosition = false;
   private lookActivation = false;
   private sentinelActors: THREE.Object3D[] = [];
+  private sentinelVisualPositions = new Map<string, THREE.Vector3>();
+  private sentinelTargets = new Map<string, THREE.Vector3>();
   private relayActors: THREE.Object3D[] = [];
   private reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -374,7 +377,9 @@ export class RelayScene {
     }
     this.dynamicGroup.clear();
     this.playerActor = undefined;
+    this.playerLimbs = [];
     this.sentinelActors = [];
+    this.sentinelTargets.clear();
     this.relayActors = [];
 
     // Dynamic relay links (reflects growing network rewrites)
@@ -467,6 +472,7 @@ export class RelayScene {
       boot.position.set(side * 0.15, 0.07, -0.055);
       boot.castShadow = true;
       player.add(arm, leg, boot);
+      this.playerLimbs.push(arm, leg);
     }
     player.position.copy(this.playerVisualPosition);
     player.rotation.y = this.playerFacing;
@@ -505,6 +511,9 @@ export class RelayScene {
     coneGeo.rotateX(Math.PI / 2);
 
     for (const s of state.sentinels) {
+      const savedPosition = this.sentinelVisualPositions.get(s.id);
+      const targetPosition = new THREE.Vector3(s.x, 0.44, s.z);
+      this.sentinelTargets.set(s.id, targetPosition);
       const color =
         s.mode === 'alert'
           ? 0xff5a5f
@@ -521,7 +530,8 @@ export class RelayScene {
           metalness: 0.35,
         }),
       );
-      body.position.set(s.x, 0.44, s.z);
+      body.position.copy(savedPosition ?? targetPosition);
+      body.userData.sentinelId = s.id;
       this.dynamicGroup.add(body);
       this.sentinelActors.push(body);
 
@@ -589,12 +599,24 @@ export class RelayScene {
         this.playerVisualPosition.z,
       );
       this.playerActor.rotation.y = this.playerFacing;
+      const gait = moving ? Math.sin(this.elapsed * 10) * 0.42 * motion : Math.sin(this.elapsed * 1.8) * 0.025 * motion;
+      this.playerLimbs.forEach((limb, index) => {
+        limb.rotation.x = index % 2 === 0 ? gait : -gait;
+      });
     }
     for (let i = 0; i < this.sentinelActors.length; i++) {
       const actor = this.sentinelActors[i];
+      const id = actor.userData.sentinelId as string | undefined;
+      if (!id) continue;
+      const target = this.sentinelTargets.get(id);
+      if (!target) continue;
+      const position = this.sentinelVisualPositions.get(id) ?? actor.position.clone();
+      position.lerp(target, 1 - Math.exp(-dt * 9));
+      this.sentinelVisualPositions.set(id, position);
       const phase = this.elapsed * 2.2 + i * 1.7;
-      actor.position.y = 0.44 + Math.sin(phase) * 0.07 * motion;
-      actor.rotation.y = phase * 0.18;
+      actor.position.set(position.x, position.y + Math.sin(phase) * 0.07 * motion, position.z);
+      const heading = Math.atan2(target.x - position.x, target.z - position.z);
+      actor.rotation.y += Math.atan2(Math.sin(heading - actor.rotation.y), Math.cos(heading - actor.rotation.y)) * (1 - Math.exp(-dt * 8));
     }
     for (let i = 0; i < this.relayActors.length; i++) {
       this.relayActors[i].position.y = 0.22 + Math.sin(this.elapsed * 1.8 + i) * 0.055 * motion;
