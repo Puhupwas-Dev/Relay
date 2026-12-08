@@ -39,6 +39,49 @@ touchPad.className = 'touch-pad';
 touchPad.setAttribute('aria-label', 'Touch movement controls');
 viewport.appendChild(touchPad);
 
+const tutorial = document.createElement('section');
+tutorial.className = 'tutorial-card';
+tutorial.setAttribute('role', 'dialog');
+tutorial.setAttribute('aria-labelledby', 'tutorial-title');
+tutorial.hidden = localStorage.getItem('relay-tutorial-seen') === 'true';
+viewport.appendChild(tutorial);
+
+const tutorialSteps = [
+  { title: 'Listen to the chamber', text: 'Your goal is the glowing exit. The sentinel patrols and reacts to sounds it can hear.' },
+  { title: 'Move with care', text: 'Use WASD or the arrow keys. Moss muffles your footsteps; other floor can make a low-band sound.' },
+  { title: 'Choose an echo band', text: 'Low, mid, and high pulses travel differently. Relays only accept their marked band and may forward a new one.' },
+  { title: 'Route the sound', text: 'Pulse with Space or click a reachable tile to toss an echo. Watch the rings and glowing relay links to see where it travels.' },
+  { title: 'Read the sentinel', text: 'Amber means it is investigating a sound. Red means it has spotted you. Use Undo or Reset to try another route.' },
+  { title: 'Reach the exit quietly', text: 'Reach the exit to clear the chamber. Stay within the noise budget and turn par for the best result.' },
+];
+let tutorialIndex = 0;
+
+function renderTutorial(): void {
+  if (tutorial.hidden) return;
+  const step = tutorialSteps[tutorialIndex];
+  tutorial.innerHTML = `<span class="tutorial-kicker">FIELD GUIDE · ${tutorialIndex + 1} / ${tutorialSteps.length}</span>
+    <h2 id="tutorial-title">${step.title}</h2><p>${step.text}</p>
+    <div class="tutorial-actions"><button data-tutorial="back" ${tutorialIndex === 0 ? 'disabled' : ''}>Back</button>
+    <button class="active" data-tutorial="next">${tutorialIndex === tutorialSteps.length - 1 ? 'Start exploring' : 'Next'}</button>
+    <button data-tutorial="skip">Skip guide</button></div>`;
+  tutorial.querySelector('[data-tutorial="back"]')?.addEventListener('click', () => {
+    tutorialIndex = Math.max(0, tutorialIndex - 1);
+    renderTutorial();
+  });
+  tutorial.querySelector('[data-tutorial="next"]')?.addEventListener('click', () => {
+    if (tutorialIndex < tutorialSteps.length - 1) tutorialIndex += 1;
+    else {
+      tutorial.hidden = true;
+      localStorage.setItem('relay-tutorial-seen', 'true');
+    }
+    renderTutorial();
+  });
+  tutorial.querySelector('[data-tutorial="skip"]')?.addEventListener('click', () => {
+    tutorial.hidden = true;
+    localStorage.setItem('relay-tutorial-seen', 'true');
+  });
+}
+
 const scene = new RelayScene(viewport);
 const synth = new AcousticSynth();
 synth.muted = localStorage.getItem('relay-muted') === 'true';
@@ -209,6 +252,7 @@ function renderHud(): void {
   }
 
   const actions: [string, () => void][] = [
+    ['How to play', () => { tutorialIndex = 0; tutorial.hidden = false; renderTutorial(); }],
     ['Pulse (Space)', () => dispatch({ type: 'pulse', band: state.selectedBand })],
     ['Wait (.)', () => dispatch({ type: 'wait' })],
     [
@@ -311,6 +355,7 @@ viewport.addEventListener('click', (e) => {
 window.addEventListener('resize', () => scene.resize());
 
 loadChamber(0);
+renderTutorial();
 
 let last = performance.now();
 function frame(now: number): void {
