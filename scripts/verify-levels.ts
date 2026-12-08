@@ -73,6 +73,20 @@ for (const chamber of suite) {
     }
   }
 
+  const relicIds = new Set<string>();
+  for (const relic of state.relics) {
+    const key = `${relic.x},${relic.z}`;
+    if (!isWalkable(state.tiles, relic.x, relic.z)) {
+      console.error(`${chamber.id}: fragment at ${key} is on blocked ground`);
+      failed = true;
+    }
+    if (relicIds.has(key)) {
+      console.error(`${chamber.id}: duplicate fragment at ${key}`);
+      failed = true;
+    }
+    relicIds.add(key);
+  }
+
   // Treat sound-opened doors as traversable when checking whether any exit
   // can be reached from the spawn, so gated chambers are not rejected.
   const openableDoor = new Set(state.doors.map((door) => `${door.x},${door.z}`));

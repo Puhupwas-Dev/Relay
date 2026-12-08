@@ -46,6 +46,17 @@ export class RelayScene {
   private sentinelVisualPositions = new Map<string, THREE.Vector3>();
   private sentinelTargets = new Map<string, THREE.Vector3>();
   private relayActors: THREE.Object3D[] = [];
+  private relicActors: THREE.Object3D[] = [];
+  private relicGemGeometry = new THREE.IcosahedronGeometry(0.19, 1);
+  private relicGemMaterial = new THREE.MeshStandardMaterial({
+    color: 0xdbadff,
+    emissive: 0x7540a8,
+    emissiveIntensity: 1.15,
+    roughness: 0.2,
+    metalness: 0.35,
+  });
+  private relicHaloGeometry = new THREE.TorusGeometry(0.25, 0.022, 5, 20);
+  private relicHaloMaterial = new THREE.MeshBasicMaterial({ color: 0xd9a9ff, transparent: true, opacity: 0.75 });
   private reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   constructor(private container: HTMLElement) {
@@ -405,6 +416,22 @@ export class RelayScene {
     this.sentinelActors = [];
     this.sentinelTargets.clear();
     this.relayActors = [];
+    this.relicActors = [];
+
+    for (const point of state.relics) {
+      if (state.collectedRelics.includes(`${point.x},${point.z}`)) continue;
+      const gem = new THREE.Mesh(this.relicGemGeometry, this.relicGemMaterial);
+      gem.position.set(point.x, 0.34, point.z);
+      gem.userData.baseY = 0.34;
+      this.dynamicGroup.add(gem);
+      this.relicActors.push(gem);
+
+      const halo = new THREE.Mesh(this.relicHaloGeometry, this.relicHaloMaterial);
+      halo.position.set(point.x, 0.08, point.z);
+      halo.rotation.x = Math.PI / 2;
+      this.dynamicGroup.add(halo);
+      this.relicActors.push(halo);
+    }
 
     // Dynamic relay links (reflects growing network rewrites)
     const relayById = new Map(state.relays.map((r) => [r.id, r]));
@@ -607,6 +634,10 @@ export class RelayScene {
 
   public render(dt: number): void {
     this.elapsed += dt;
+    this.relicActors.forEach((actor, index) => {
+      actor.rotation.y += dt * (index % 2 === 0 ? 1.4 : -0.55);
+      if (index % 2 === 0) actor.position.y = Number(actor.userData.baseY) + Math.sin(this.elapsed * 2.4 + index) * 0.075;
+    });
     for (const mesh of this.floorMeshes) {
       if (!mesh.userData.collapsing || !mesh.visible) continue;
       const progress = Math.min(1, (this.elapsed - Number(mesh.userData.collapseAt)) / 0.36);

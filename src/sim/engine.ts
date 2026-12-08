@@ -107,6 +107,10 @@ export function createInitialState(level: LevelDefinition): GameState {
     lastEvents: [],
     activeRelays: [],
     actions: [],
+    relics: (level.relics ?? []).map((point) => ({ ...point })),
+    collectedRelics: (level.relics ?? [])
+      .filter((point) => point.x === level.playerStart.x && point.z === level.playerStart.z)
+      .map(posKey),
   };
 }
 
@@ -137,6 +141,8 @@ export function cloneState(state: GameState): GameState {
     })),
     activeRelays: [...state.activeRelays],
     actions: [...state.actions],
+    relics: state.relics.map((point) => ({ ...point })),
+    collectedRelics: [...state.collectedRelics],
   };
 }
 
@@ -236,6 +242,10 @@ export function stepGame(state: GameState, action: PlayerAction): GameState {
     }
     next.player.x = tx;
     next.player.z = tz;
+    const relicKey = posKey(next.player);
+    if (next.relics.some((point) => posKey(point) === relicKey) && !next.collectedRelics.includes(relicKey)) {
+      next.collectedRelics.push(relicKey);
+    }
     if (tileAt(next.tiles, state.player.x, state.player.z) === 'fragile') {
       next.tiles[state.player.z][state.player.x] = 'void';
     }

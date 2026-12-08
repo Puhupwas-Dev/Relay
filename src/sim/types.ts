@@ -84,6 +84,7 @@ export interface LevelDefinition {
     patrol: GridPos[];
     facing?: GridPos;
   }[];
+  relics?: GridPos[];
 }
 
 export type PlayStatus = 'playing' | 'won' | 'caught';
@@ -118,4 +119,6 @@ export interface GameState {
   lastEvents: AcousticEvent[];
   activeRelays: string[];
   actions: PlayerAction[];
+  relics: GridPos[];
+  collectedRelics: string[];
 }

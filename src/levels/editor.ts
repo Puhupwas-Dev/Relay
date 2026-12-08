@@ -1,6 +1,6 @@
 import type { LevelDefinition, TileKind } from '../sim/types.ts';
 
-export type EditorTool = 'floor' | 'wall' | 'moss' | 'crystal' | 'water' | 'fragile' | 'exit' | 'player' | 'relay' | 'sentinel';
+export type EditorTool = 'floor' | 'wall' | 'moss' | 'crystal' | 'water' | 'fragile' | 'relic' | 'exit' | 'player' | 'relay' | 'sentinel';
 
 const SYMBOL: Partial<Record<TileKind, string>> = {
   floor: '.', wall: '#', moss: '~', crystal: '*', water: ',', fragile: '^', exit: 'E',
@@ -18,6 +18,7 @@ export function createDraftLevel(): LevelDefinition {
     playerStart: { x: 1, z: 6 },
     relays: [{ id: 'custom-relay', x: 4, z: 5, accepts: 'mid', emits: 'high', links: [] }],
     sentinels: [{ id: 'custom-sentinel', hearing: 'all', patrol: [{ x: 8, z: 2 }, { x: 8, z: 3 }], facing: { x: -1, z: 0 } }],
+    relics: [],
   };
 }
 
@@ -36,8 +37,15 @@ export function editDraftCell(level: LevelDefinition, x: number, z: number, tool
     playerStart: { ...level.playerStart },
     relays: level.relays.map((relay) => ({ ...relay, links: [...relay.links] })),
     sentinels: level.sentinels.map((sentinel) => ({ ...sentinel, patrol: sentinel.patrol.map((point) => ({ ...point })) })),
+    relics: (level.relics ?? []).map((point) => ({ ...point })),
   };
-  if (tool === 'player') {
+  if (tool === 'relic') {
+    if (!WALKABLE.has(row[x])) row[x] = '.';
+    const exists = next.relics?.some((point) => point.x === x && point.z === z) ?? false;
+    next.relics = exists
+      ? (next.relics ?? []).filter((point) => point.x !== x || point.z !== z)
+      : [...(next.relics ?? []), { x, z }];
+  } else if (tool === 'player') {
     row[x] = WALKABLE.has(row[x]) ? row[x] : '.';
     next.playerStart = { x, z };
   } else if (tool === 'relay') {
@@ -67,6 +75,8 @@ export function validateDraftLevel(level: LevelDefinition): string[] {
   if (!Array.isArray(level.relays) || level.relays.length > 16 || !Array.isArray(level.sentinels) || level.sentinels.length > 8) {
     return [...errors, 'Puzzle entity limits were exceeded.'];
   }
+  if (level.relics !== undefined && (!Array.isArray(level.relics) || level.relics.length > 16)) errors.push('A chamber can hold up to 16 resonance fragments.');
+  const relics = Array.isArray(level.relics) ? level.relics : [];
   if (!Number.isFinite(level.parTurns) || level.parTurns < 1 || !Number.isFinite(level.noiseBudget) || level.noiseBudget < 0) errors.push('Turn par and noise budget must be valid non-negative numbers.');
   if (level.rows.some((row) => [...row].some((cell) => !'#.~*,^E'.includes(cell)))) errors.push('The grid contains an unknown tile.');
   const exits = level.rows.flatMap((row) => [...row].filter((cell) => cell === 'E')).length;
@@ -75,6 +85,8 @@ export function validateDraftLevel(level: LevelDefinition): string[] {
   if (!level.playerStart || !Number.isInteger(level.playerStart.x) || !Number.isInteger(level.playerStart.z) || !WALKABLE.has(tile(level.playerStart.x, level.playerStart.z))) errors.push('Place the player on a walkable tile.');
   if (level.relays.some((relay) => !WALKABLE.has(tile(relay.x, relay.z)))) errors.push('Every relay must be on a walkable tile.');
   if (level.sentinels.some((sentinel) => sentinel.patrol.some((point) => !WALKABLE.has(tile(point.x, point.z))))) errors.push('Every sentinel patrol point must be on a walkable tile.');
+  if (relics.some((point) => !point || typeof point !== 'object' || !Number.isInteger(point.x) || !Number.isInteger(point.z) || !WALKABLE.has(tile(point.x, point.z)))) errors.push('Every fragment must rest on a walkable tile.');
+  if (new Set(relics.filter((point) => point && typeof point === 'object').map((point) => `${point.x},${point.z}`)).size !== relics.length) errors.push('Each fragment needs a unique tile.');
   return errors;
 }
 

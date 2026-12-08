@@ -155,16 +155,17 @@ viewport.appendChild(editorPanel);
 function drawEditor(): void {
   const tools: [EditorTool, string][] = [
     ['wall', 'Wall'], ['floor', 'Floor'], ['moss', 'Moss'], ['crystal', 'Crystal'],
-    ['water', 'Water'], ['fragile', 'Brittle'], ['exit', 'Exit'], ['player', 'Player'], ['relay', 'Relay'], ['sentinel', 'Sentinel'],
+    ['water', 'Water'], ['fragile', 'Brittle'], ['relic', 'Fragment'], ['exit', 'Exit'], ['player', 'Player'], ['relay', 'Relay'], ['sentinel', 'Sentinel'],
   ];
   editorPanel.innerHTML = `<div class="editor-heading"><div><span>PUZZLE WORKSHOP</span><h2 id="editor-title">Build a chamber</h2></div><button data-editor="close" aria-label="Close workshop">×</button></div>
     <label class="editor-name">Chamber name <input id="editor-name" maxlength="48" value="${escapeHtml(draftLevel.name)}" /></label>
-    <p class="editor-help">Choose a brush, then tap a tile. Place a player, one relay, a sentinel patrol, and exactly one exit.</p>
+    <p class="editor-help">Choose a brush, then tap a tile. Place a player, one relay, a sentinel patrol, and exactly one exit. Fragments are optional collectibles.</p>
     <div class="editor-tools">${tools.map(([id, label]) => `<button data-tool="${id}" class="${activeEditorTool === id ? 'active' : ''}">${label}</button>`).join('')}</div>
     <div class="editor-grid" style="--editor-columns:${draftLevel.width}">${draftLevel.rows.map((row, z) => [...row].map((cell, x) => {
       const mark = draftLevel.playerStart.x === x && draftLevel.playerStart.z === z ? 'P'
         : draftLevel.relays.some((relay) => relay.x === x && relay.z === z) ? 'R'
-          : draftLevel.sentinels.some((sentinel) => sentinel.patrol[0]?.x === x && sentinel.patrol[0]?.z === z) ? 'S' : cell;
+          : draftLevel.sentinels.some((sentinel) => sentinel.patrol[0]?.x === x && sentinel.patrol[0]?.z === z) ? 'S'
+            : draftLevel.relics?.some((point) => point.x === x && point.z === z) ? '✦' : cell;
       return `<button data-cell="${x},${z}" aria-label="Row ${z + 1}, column ${x + 1}: ${mark}">${mark}</button>`;
     }).join('')).join('')}</div>
     <div class="editor-footer"><button data-editor="reset">Reset draft</button><button data-editor="share">Copy share link</button><button data-editor="play" class="active">Save & playtest</button></div>
@@ -270,6 +271,7 @@ function loadChamber(idx: number, showFieldRecord = true): void {
 function dispatch(action: PlayerAction): void {
   const next = stepGame(state, action);
   if (next === state) return;
+  const foundFragment = next.collectedRelics.length > state.collectedRelics.length;
   history.push(state);
   state = next;
   notice = '';
@@ -289,6 +291,9 @@ function dispatch(action: PlayerAction): void {
     const grades = JSON.parse(localStorage.getItem('relay-campaign-grades') ?? '{}') as Record<string, number>;
     grades[state.levelId] = Math.max(grades[state.levelId] ?? 0, gradeClear(state).stars);
     localStorage.setItem('relay-campaign-grades', JSON.stringify(grades));
+    const fragments = JSON.parse(localStorage.getItem('relay-fragment-records') ?? '{}') as Record<string, number>;
+    fragments[state.levelId] = Math.max(fragments[state.levelId] ?? 0, state.collectedRelics.length);
+    localStorage.setItem('relay-fragment-records', JSON.stringify(fragments));
   } else if (state.lastEvents.length > 0) {
     const relayNames = state.lastEvents.flatMap((event) => event.viaRelayIds);
     const investigating = state.sentinels.some((sentinel) => sentinel.mode === 'investigate');
@@ -296,6 +301,7 @@ function dispatch(action: PlayerAction): void {
       ? `Echo forwarded by ${[...new Set(relayNames)].join(', ')}${investigating ? ' · sentinel investigating' : ''}.`
       : `Pulse travelled ${state.lastEvents.length} sound path${state.lastEvents.length === 1 ? '' : 's'}${investigating ? ' · sentinel investigating' : ''}.`;
   }
+  if (foundFragment) notice = `Resonance fragment recovered · ${state.collectedRelics.length}/${state.relics.length} found in this chamber.`;
   renderHud();
 }
 
@@ -356,6 +362,7 @@ function renderHud(): void {
       <span>${escapeHtml(state.levelName)}</span>
       <span>Turn ${state.turn}/${state.parTurns}</span>
       <span>Noise ${state.noiseSpent}/${state.noiseBudget} (${quietFlag})</span>
+      <span>Fragments ${state.collectedRelics.length}/${state.relics.length}</span>
       <span>Band: ${state.selectedBand}</span>
       <span>Chamber ${chamberIndex + 1} / ${ALL_CHAMBERS.length}</span>
       <span class="view-hint">Click scene, then move mouse to look · Esc releases</span>
@@ -377,6 +384,7 @@ function renderHud(): void {
 
   controls.innerHTML = '';
   const grades = JSON.parse(localStorage.getItem('relay-campaign-grades') ?? '{}') as Record<string, number>;
+  const fragmentRecords = JSON.parse(localStorage.getItem('relay-fragment-records') ?? '{}') as Record<string, number>;
   const selector = document.createElement('select');
   selector.className = 'level-select';
   selector.setAttribute('aria-label', 'Select chamber');
@@ -385,7 +393,10 @@ function renderHud(): void {
     option.value = String(index);
     const best = (JSON.parse(localStorage.getItem('relay-campaign-v1') ?? '{}') as Record<string, number>)[chamber.id];
     const stars = grades[chamber.id] ? ` · ${'★'.repeat(grades[chamber.id])}` : '';
-    option.textContent = `${best ? '✓ ' : ''}${chamber.name}${best ? ` · best ${best}` : ''}${stars}`;
+    const relicsFound = fragmentRecords[chamber.id] ?? 0;
+    const relicCount = chamber.relics?.length ?? 0;
+    const relicScore = relicCount ? ` · ✦ ${relicsFound}/${relicCount}` : '';
+    option.textContent = `${best ? '✓ ' : ''}${chamber.name}${best ? ` · best ${best}` : ''}${stars}${relicScore}`;
     option.selected = index === chamberIndex;
     selector.appendChild(option);
   });

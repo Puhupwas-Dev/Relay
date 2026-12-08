@@ -5,7 +5,7 @@ export interface ChamberStory {
 }
 
 export const CHAMBER_STORY: Record<string, ChamberStory> = {
-  'chamber-01': { title: 'The first signal', logline: 'A surveyor wakes beneath a forest that has learned to answer sound.', objective: 'Find the exit. The first relay accepts a mid-band echo and forwards it as high.' },
+  'chamber-01': { title: 'The first signal', logline: 'A surveyor wakes beneath a forest that has learned to answer sound.', objective: 'Find the exit. The first relay accepts a mid-band echo and forwards it as high. Violet fragments record the route for the field archive.' },
   'chamber-02': { title: 'Two voices', logline: 'A second pulse answers from beyond a split in the root network.', objective: 'Use the low-to-mid relay chain to cross the divided gallery.' },
   'chamber-03': { title: 'The damp gallery', logline: 'Water softens every footfall, but carries every echo farther.', objective: 'Use moss and wet ground to manage sound range.' },
   'chamber-04': { title: 'A corner remembers', logline: 'The walls bend the signal back toward its source.', objective: 'Choose a band that can turn the corner and reach the distant relay.' },
@@ -16,7 +16,7 @@ export const CHAMBER_STORY: Record<string, ChamberStory> = {
   'chamber-09': { title: 'The tidal choir', logline: 'A slow underground tide carries low notes through the basin.', objective: 'Use the water channels and listen for the relay response.' },
   'chamber-10': { title: 'Switchback', logline: 'The flooded passage turns back on itself beneath the roots.', objective: 'Read the patrol and route each band through the wet corridor.' },
   'chamber-11': { title: 'The listening basin', logline: 'At the heart of the forest, every echo returns changed.', objective: 'Combine the learned bands, water paths, and door relay to escape.' },
-  'chamber-12': { title: 'The shiverwalk', logline: 'Violet plates crack under every passing foot and vanish behind the listener.', objective: 'Choose a route across the brittle shelf, then leave no path for the patrol to follow.' },
+  'chamber-12': { title: 'The shiverwalk', logline: 'Violet plates crack under every passing foot and vanish behind the listener.', objective: 'Choose a route across the brittle shelf, recover the field fragments, then leave no path for the patrol to follow.' },
 };
 
 export function storyForChamber(id: string, name: string): ChamberStory {

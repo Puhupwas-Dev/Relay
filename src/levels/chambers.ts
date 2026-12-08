@@ -23,6 +23,7 @@ export const CHAMBERS: LevelDefinition[] = [
       { id: 'r1', x: 2, z: 6, accepts: 'mid', emits: 'high', links: ['r2'] },
       { id: 'r2', x: 8, z: 6, accepts: 'high', emits: 'high', links: [] },
     ],
+    relics: [{ x: 1, z: 1 }, { x: 1, z: 6 }],
     sentinels: [
       {
         id: 's1',
@@ -104,6 +105,7 @@ export const CHAMBERS: LevelDefinition[] = [
       { id: 'r2', x: 8, z: 1, accepts: 'mid', emits: 'high', links: ['r3'] },
       { id: 'r3', x: 11, z: 7, accepts: 'high', emits: 'high', links: [] },
     ],
+    relics: [{ x: 1, z: 1 }, { x: 1, z: 7 }],
     sentinels: [
       {
         id: 's1',
@@ -200,6 +202,7 @@ export const CHAMBERS: LevelDefinition[] = [
       { id: 'r2', x: 8, z: 5, accepts: 'mid', emits: 'high', links: ['r3'] },
       { id: 'r3', x: 12, z: 7, accepts: 'high', emits: 'high', links: [] },
     ],
+    relics: [{ x: 1, z: 1 }, { x: 1, z: 7 }],
     sentinels: [
       {
         id: 's1',
@@ -289,6 +292,7 @@ export const CHAMBERS: LevelDefinition[] = [
     doors: [
       { id: 'd1', x: 11, z: 3, relayId: 'r2', band: 'high' },
     ],
+    relics: [{ x: 1, z: 1 }, { x: 1, z: 7 }],
     sentinels: [
       {
         id: 's1',
@@ -381,6 +385,7 @@ export const CHAMBERS: LevelDefinition[] = [
       { id: 'r1', x: 3, z: 5, accepts: 'low', emits: 'mid', links: ['r2'] },
       { id: 'r2', x: 9, z: 5, accepts: 'mid', emits: 'high', links: [] },
     ],
+    relics: [{ x: 1, z: 1 }, { x: 1, z: 6 }],
     sentinels: [{ id: 's1', hearing: 'low', patrol: [{ x: 10, z: 3 }, { x: 10, z: 4 }], facing: { x: -1, z: 0 } }],
   },
   {
@@ -437,6 +442,7 @@ export const CHAMBERS: LevelDefinition[] = [
       { id: 'r3', x: 12, z: 6, accepts: 'low', emits: 'high', links: [] },
     ],
     doors: [{ id: 'd1', x: 12, z: 3, relayId: 'r3', band: 'high' }],
+    relics: [{ x: 1, z: 1 }, { x: 1, z: 7 }],
     sentinels: [{ id: 's1', hearing: 'high', patrol: [{ x: 12, z: 2 }, { x: 11, z: 2 }], facing: { x: -1, z: 0 } }],
   },
   {
@@ -461,6 +467,7 @@ export const CHAMBERS: LevelDefinition[] = [
       { id: 'r1', x: 5, z: 6, accepts: 'mid', emits: 'high', links: ['r2'] },
       { id: 'r2', x: 9, z: 1, accepts: 'high', emits: 'high', links: [] },
     ],
+    relics: [{ x: 1, z: 1 }, { x: 1, z: 6 }],
     sentinels: [
       { id: 's1', hearing: 'high', patrol: [{ x: 10, z: 3 }, { x: 10, z: 4 }], facing: { x: -1, z: 0 } },
     ],

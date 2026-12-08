@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { effectiveRange, propagateSound } from '../src/sim/acoustics.ts';
 import { CHAMBERS } from '../src/levels/chambers.ts';
-import { createInitialState, stepGame } from '../src/sim/engine.ts';
+import { cloneState, createInitialState, runReplay, stepGame } from '../src/sim/engine.ts';
 import { gradeClear } from '../src/sim/scoring.ts';
 import { createDraftLevel, decodePuzzleFragment, editDraftCell, encodePuzzleFragment, validateDraftLevel } from '../src/levels/editor.ts';
 
@@ -61,6 +61,7 @@ test('shared puzzle links round-trip Unicode chamber names', () => {
 test('shared puzzle decoder rejects oversized grids and payloads', () => {
   const draft = createDraftLevel();
   assert.equal(decodePuzzleFragment(encodePuzzleFragment({ ...draft, width: 500, height: 500 })), null);
+  assert.equal(decodePuzzleFragment(encodePuzzleFragment({ ...draft, relics: [{ x: 50, z: 50 }] })), null);
   assert.equal(decodePuzzleFragment(`#puzzle=${'A'.repeat(20_001)}`), null);
 });
 
@@ -116,4 +117,52 @@ test('brittle ground rings farther than ordinary floor', () => {
   const state = createInitialState(CHAMBERS[0]);
   state.tiles[5][5] = 'fragile';
   assert.equal(effectiveRange(state.tiles, { x: 5, z: 5 }, 'mid'), 6);
+});
+
+test('walking over a resonance fragment records it once and replay preserves it', () => {
+  const level = {
+    ...CHAMBERS[0],
+    id: 'test-resonance-fragment',
+    width: 7,
+    height: 5,
+    rows: ['#######', '#.....#', '#.....#', '#....E#', '#######'],
+    playerStart: { x: 1, z: 1 },
+    relays: [],
+    sentinels: [],
+    doors: [],
+    relics: [{ x: 2, z: 1 }],
+  };
+  const actions = [
+    { type: 'move' as const, dx: 1, dz: 0 },
+    { type: 'move' as const, dx: -1, dz: 0 },
+    { type: 'move' as const, dx: 1, dz: 0 },
+  ];
+  const result = runReplay(level, actions);
+  assert.deepEqual(result.collectedRelics, ['2,1']);
+  assert.equal(result.relics.length, 1);
+});
+
+test('state history clones relic positions and discoveries independently', () => {
+  const initial = createInitialState(CHAMBERS[0]);
+  const copy = cloneState(initial);
+  copy.relics[0].x = 99;
+  copy.collectedRelics.push('99,99');
+  assert.notEqual(initial.relics[0].x, 99);
+  assert.deepEqual(initial.collectedRelics, []);
+});
+
+test('a fragment on the spawn tile is discovered immediately', () => {
+  const chamber = CHAMBERS[0];
+  const state = createInitialState({ ...chamber, relics: [{ ...chamber.playerStart }] });
+  assert.deepEqual(state.collectedRelics, [`${chamber.playerStart.x},${chamber.playerStart.z}`]);
+});
+
+test('workshop supports optional fragments and rejects blocked placements', () => {
+  const withFragment = editDraftCell(createDraftLevel(), 2, 2, 'relic');
+  assert.deepEqual(withFragment.relics, [{ x: 2, z: 2 }]);
+  assert.deepEqual(validateDraftLevel(withFragment), []);
+  const removed = editDraftCell(withFragment, 2, 2, 'relic');
+  assert.deepEqual(removed.relics, []);
+  const invalid = { ...withFragment, relics: [{ x: 3, z: 2 }] };
+  assert.equal(validateDraftLevel(invalid).some((error) => error.includes('walkable tile')), true);
 });
