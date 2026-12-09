@@ -12,6 +12,7 @@ import { inspectRelayNetwork } from '../src/sim/network.ts';
 import { FIELD_NOTES, journalProgress } from '../src/sim/journal.ts';
 import { GamepadInput, type GamepadSnapshot } from '../src/sim/gamepad.ts';
 import { planRoute } from '../src/sim/planner.ts';
+import { decodeRelaySave, encodeRelaySave } from '../src/sim/save.ts';
 import { createDraftLevel, decodePuzzleFragment, editDraftCell, encodePuzzleFragment, validateDraftLevel } from '../src/levels/editor.ts';
 
 test('crystal amplifies and moss dampens effective range', () => {
@@ -487,4 +488,23 @@ test('route planner reports blocked exits and handles the player already at the 
   const finished = planRoute(createInitialState(completedLevel));
   assert.equal(finished.blocked, false);
   assert.equal(finished.turns, 0);
+});
+
+test('save backups round-trip supported campaign data and reject unsafe records', () => {
+  const values = {
+    'relay-campaign-v1': JSON.stringify({ 'chamber-01': 18 }),
+    'relay-campaign-grades': JSON.stringify({ 'chamber-01': 3 }),
+    'relay-fragment-records': JSON.stringify({ 'chamber-01': 2 }),
+    'relay-challenge-records': JSON.stringify({ 'chamber-01': ['quiet-route', 'on-par'] }),
+    'relay-view-settings': JSON.stringify({ sensitivity: 1.2, distance: 3.4 }),
+    'relay-muted': 'true',
+    'relay-tutorial-seen': 'false',
+  } as const;
+  const decoded = decodeRelaySave(encodeRelaySave(values));
+  assert.equal(decoded.version, 1);
+  assert.deepEqual({ ...decoded.records }, values);
+  assert.throws(() => decodeRelaySave('{"version":2,"records":{}}'), /Unsupported/u);
+  assert.throws(() => encodeRelaySave({ 'relay-campaign-grades': '{"chamber-01":9}' }), /invalid/u);
+  assert.throws(() => decodeRelaySave(JSON.stringify({ version: 1, records: { 'relay-campaign-v1': '{"__proto__":1}' } })), /invalid/u);
+  assert.throws(() => decodeRelaySave('x'.repeat(100_001)), /too large/u);
 });

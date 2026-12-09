@@ -141,6 +141,9 @@ button.active { border-color: var(--mint); color: var(--mint); background: #1643
 .settings-card label output { color: var(--mint); font-family: ui-monospace, monospace; }
 .settings-card input[type="range"] { width: 100%; accent-color: var(--mint); }
 .settings-card p { margin: 12px 0 0; color: #8fa9ab; font-size: 11px; line-height: 1.5; }
+.settings-backups { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 15px; padding-top: 12px; border-top: 1px solid var(--line); }
+.settings-backups button { flex: 1; min-width: 120px; }
+#save-backup-status { min-height: 18px; }
 .editor-card { position: absolute; z-index: 6; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(600px, calc(100vw - 24px)); max-height: min(88vh, 760px); overflow: auto; padding: 18px; border: 1px solid #72f5d455; border-radius: 18px; background: #07161ef5; box-shadow: 0 24px 90px #000c; backdrop-filter: blur(22px); }
 .editor-card[hidden] { display: none; }
 .editor-heading, .editor-footer { display: flex; align-items: center; justify-content: space-between; gap: 8px; }

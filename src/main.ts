@@ -13,6 +13,7 @@ import { inspectRelayNetwork } from './sim/network.ts';
 import { journalProgress } from './sim/journal.ts';
 import { GamepadInput } from './sim/gamepad.ts';
 import { planRoute } from './sim/planner.ts';
+import { decodeRelaySave, encodeRelaySave, SAVE_KEYS } from './sim/save.ts';
 import { gradeClear } from './sim/scoring.ts';
 import { availableChallengeCount, earnedChallenges, evaluateChallenges } from './sim/challenges.ts';
 import type { Band, GameState, LevelDefinition, PlayerAction } from './sim/types.ts';
@@ -275,6 +276,8 @@ settingsPanel.innerHTML = `<div class="settings-heading"><h2 id="settings-title"
   <input id="look-sensitivity" type="range" min="0.4" max="2.2" step="0.1" value="${viewSettings.sensitivity}" />
   <label for="camera-distance">Camera distance <output>${viewSettings.distance.toFixed(1)}</output></label>
   <input id="camera-distance" type="range" min="2.1" max="5.2" step="0.1" value="${viewSettings.distance}" />
+  <div class="settings-backups"><button id="export-save">Copy save backup</button><button id="import-save">Import save backup</button></div>
+  <p id="save-backup-status">Backups include chamber records, challenges, fragments, and view settings.</p>
   <p>On mobile, drag to look, pinch to zoom, and use the directional pad to move.</p>`;
 viewport.appendChild(settingsPanel);
 settingsPanel.querySelector('button')?.addEventListener('click', () => { settingsPanel.hidden = true; });
@@ -289,6 +292,36 @@ settingsPanel.querySelector<HTMLInputElement>('#camera-distance')?.addEventListe
   scene.configureView({ distance: viewSettings.distance });
   localStorage.setItem('relay-view-settings', JSON.stringify(viewSettings));
   settingsPanel.querySelector('label[for="camera-distance"] output')!.textContent = viewSettings.distance.toFixed(1);
+});
+settingsPanel.querySelector<HTMLButtonElement>('#export-save')?.addEventListener('click', async () => {
+  const values = Object.fromEntries(SAVE_KEYS.map((key) => [key, localStorage.getItem(key)]));
+  try {
+    const raw = encodeRelaySave(values);
+    if (navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(raw);
+      settingsPanel.querySelector('#save-backup-status')!.textContent = 'Save backup copied to clipboard.';
+    } else {
+      window.prompt('Copy your Relay save backup:', raw);
+    }
+  } catch (error) {
+    settingsPanel.querySelector('#save-backup-status')!.textContent = error instanceof Error ? error.message : 'Could not create backup.';
+  }
+});
+settingsPanel.querySelector<HTMLButtonElement>('#import-save')?.addEventListener('click', () => {
+  const raw = window.prompt('Paste a Relay save backup:');
+  if (!raw) return;
+  try {
+    const backup = decodeRelaySave(raw);
+    if (!window.confirm('Replace this device’s Relay progress and view settings with the backup?')) return;
+    for (const key of SAVE_KEYS) {
+      const value = backup.records[key];
+      if (value === undefined) localStorage.removeItem(key);
+      else localStorage.setItem(key, value);
+    }
+    window.location.reload();
+  } catch (error) {
+    settingsPanel.querySelector('#save-backup-status')!.textContent = error instanceof Error ? error.message : 'Invalid save backup.';
+  }
 });
 
 function stopReplayTheatre(close = true): void {
