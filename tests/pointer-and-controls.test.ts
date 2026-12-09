@@ -1,7 +1,10 @@
+import { test } from 'node:test';
 import {
+  advanceVirtualCursor,
   createInitialPointerState,
   releasePointerCaptureState,
   selectMenuOption,
+  setPointerLockState,
   shouldAllowDomControlClick,
   updatePointerMove,
 } from '../src/sim/library/pointerAndMenuGuard.ts';
@@ -23,6 +26,14 @@ export function runPointerAndControlsChecks(): { passed: number; total: number }
   assert(moved.cursorVisible === true, 'cursor should remain visible while moving');
   assert(moved.aimArrowAnchoredToPlayer === false, 'aim arrow should stay independent of player body');
 
+  const locked = setPointerLockState(moved, true);
+  const lockedMove = updatePointerMove(locked, 640, 360);
+  assert(lockedMove.pointerLocked === true && lockedMove.cursorVisible === false, 'movement should not cancel pointer lock');
+  const virtual = advanceVirtualCursor(640, 360, 18, -12, 1280, 720);
+  assert(virtual.x === 658 && virtual.y === 348, 'look cursor should follow relative mouse movement');
+  const clamped = advanceVirtualCursor(1275, 718, 20, 20, 1280, 720);
+  assert(clamped.x === 1279 && clamped.y === 719, 'look cursor should stay inside the viewport');
+
   const released = releasePointerCaptureState(moved);
   assert(released.pointerLocked === false && released.dragActive === false, 'pointer capture should release cleanly');
 
@@ -43,5 +54,10 @@ export function runPointerAndControlsChecks(): { passed: number; total: number }
   assert(shouldAllowDomControlClick('BUTTON', true) === true, 'button clicks should remain allowed');
   assert(shouldAllowDomControlClick('SELECT', true) === true, 'select dropdowns should remain allowed');
 
-  return { passed: 7, total: 7 };
+  return { passed: 10, total: 10 };
 }
+
+test('mouse look keeps a visible movable cursor and releases cleanly for menus', () => {
+  const result = runPointerAndControlsChecks();
+  assert(result.passed === result.total, 'all pointer and menu checks should pass');
+});

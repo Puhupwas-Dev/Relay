@@ -48,10 +48,37 @@ export function updatePointerMove(
     ...prev,
     cursorX: safeX,
     cursorY: safeY,
-    cursorVisible: true,
-    pointerLocked: false,
+    cursorVisible: !prev.pointerLocked,
+    pointerLocked: prev.pointerLocked,
     aimArrowAnchoredToPlayer: false,
     aimAngleRad: nextAngle,
+  };
+}
+
+export function setPointerLockState(prev: PointerInputState, locked: boolean): PointerInputState {
+  return {
+    ...prev,
+    cursorVisible: !locked,
+    pointerLocked: locked,
+    dragActive: locked ? false : prev.dragActive,
+    aimArrowAnchoredToPlayer: false,
+    activeControlId: locked ? null : prev.activeControlId,
+  };
+}
+
+export function advanceVirtualCursor(
+  x: number,
+  y: number,
+  movementX: number,
+  movementY: number,
+  viewportWidth: number,
+  viewportHeight: number,
+): { x: number; y: number } {
+  const maxX = Math.max(0, viewportWidth - 1);
+  const maxY = Math.max(0, viewportHeight - 1);
+  return {
+    x: Math.max(0, Math.min(maxX, x + (Number.isFinite(movementX) ? movementX : 0))),
+    y: Math.max(0, Math.min(maxY, y + (Number.isFinite(movementY) ? movementY : 0))),
   };
 }
 
