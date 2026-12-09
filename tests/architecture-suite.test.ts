@@ -115,7 +115,7 @@ describe('Relay Full Architecture Suite (5 Pillars)', () => {
     const state = createInitialState(CHAMBERS[0]);
     const osc = buildOscilloscopeFrame(state, true);
     expect(osc.samples).toHaveLength(32);
-    expect(osc.visualCueText).toContain('TURN'.toUpperCase());
+    expect(osc.visualCueText).toContain('Turn');
 
     const remapped = remapKeybind(DEFAULT_KEYBINDS, 'pulse', 'KeyE');
     expect(remapped.pulse).toBe('KeyE');
