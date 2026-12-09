@@ -136,6 +136,8 @@ export function synthesizeProceduralChamber(
       emits,
       links: nextId ? [nextId] : [],
       active: false,
+      cooldown: 0,
+      overload: 0,
     };
   });
 
@@ -159,6 +161,7 @@ export function synthesizeProceduralChamber(
       patrolIndex: 0,
       hearing: idx % 2 === 0 ? 'high' : 'mid',
       archetype: idx === 0 ? 'warden' : 'stalker',
+      alertLevel: 0,
     };
   });
 
