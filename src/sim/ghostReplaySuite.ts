@@ -20,20 +20,29 @@ export interface RegressionTelemetryReport {
   stepDurationMs: number;
 }
 
+function encodeUtf8Base64Url(value: string): string {
+  const bytes = new TextEncoder().encode(value);
+  let binary = '';
+  for (const byte of bytes) binary += String.fromCharCode(byte);
+  return btoa(binary).replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/, '');
+}
+
+function decodeUtf8Base64Url(value: string): string {
+  const normalized = value.replaceAll('-', '+').replaceAll('_', '/');
+  const padded = normalized.padEnd(Math.ceil(normalized.length / 4) * 4, '=');
+  const binary = atob(padded);
+  const bytes = Uint8Array.from(binary, (char) => char.charCodeAt(0));
+  return new TextDecoder().decode(bytes);
+}
+
 export function encodeReplayToBase64Hash(levelId: string, actions: PlayerAction[]): string {
   const payload = JSON.stringify({ v: 1, levelId, actions });
-  if (typeof Buffer !== 'undefined') {
-    return Buffer.from(payload, 'utf-8').toString('base64url');
-  }
-  return btoa(payload);
+  return encodeUtf8Base64Url(payload);
 }
 
 export function decodeReplayFromBase64Hash(encoded: string): { levelId: string; actions: PlayerAction[] } | null {
   try {
-    const json =
-      typeof Buffer !== 'undefined'
-        ? Buffer.from(encoded, 'base64url').toString('utf-8')
-        : atob(encoded);
+    const json = decodeUtf8Base64Url(encoded);
     const parsed = JSON.parse(json) as { levelId?: string; actions?: PlayerAction[] };
     if (typeof parsed.levelId !== 'string' || !Array.isArray(parsed.actions)) return null;
     return { levelId: parsed.levelId, actions: parsed.actions };
