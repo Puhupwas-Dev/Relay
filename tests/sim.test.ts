@@ -14,6 +14,7 @@ import { GamepadInput, type GamepadSnapshot } from '../src/sim/gamepad.ts';
 import { planRoute } from '../src/sim/planner.ts';
 import { decodeRelaySave, encodeRelaySave } from '../src/sim/save.ts';
 import { campaignSummary } from '../src/sim/campaign.ts';
+import { pixelRatioForQuality } from '../src/render/quality.ts';
 import { createDraftLevel, decodePuzzleFragment, editDraftCell, encodePuzzleFragment, validateDraftLevel } from '../src/levels/editor.ts';
 
 test('crystal amplifies and moss dampens effective range', () => {
@@ -498,6 +499,7 @@ test('save backups round-trip supported campaign data and reject unsafe records'
     'relay-fragment-records': JSON.stringify({ 'chamber-01': 2 }),
     'relay-challenge-records': JSON.stringify({ 'chamber-01': ['quiet-route', 'on-par'] }),
     'relay-view-settings': JSON.stringify({ sensitivity: 1.2, distance: 3.4 }),
+    'relay-low-power': 'true',
     'relay-muted': 'true',
     'relay-tutorial-seen': 'false',
   } as const;
@@ -527,4 +529,11 @@ test('campaign overview aggregates completion and clamps stale local records', (
   assert.equal(summary.medals, 2);
   assert.equal(summary.maxStars, 6);
   assert.equal(campaignSummary([], { clears: {}, grades: {}, fragments: {}, challenges: {}, challengeTargets: {} }).completionPercent, 0);
+});
+
+test('low-power renderer clamps pixel ratio for slow and high-density devices', () => {
+  assert.equal(pixelRatioForQuality(3, true), 1);
+  assert.equal(pixelRatioForQuality(3, false), 1.65);
+  assert.equal(pixelRatioForQuality(0.5, true), 0.75);
+  assert.equal(pixelRatioForQuality(Number.NaN, false), 1);
 });

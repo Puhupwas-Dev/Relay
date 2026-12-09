@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { pixelRatioForQuality } from './quality.ts';
 import type { Band, EchoRing, GameState, GridPos } from '../sim/types.ts';
 import type { TidePhase } from '../sim/tides.ts';
 
@@ -236,6 +237,13 @@ export class RelayScene {
     this.camera.fov = w < 620 ? 68 : 58;
     this.camera.updateProjectionMatrix();
     this.renderer.setSize(w, h);
+  }
+
+  public configurePerformance(lowPower: boolean): void {
+    this.renderer.setPixelRatio(pixelRatioForQuality(window.devicePixelRatio, lowPower));
+    this.renderer.shadowMap.enabled = !lowPower;
+    this.renderer.shadowMap.needsUpdate = true;
+    this.resize();
   }
 
   public configureView(settings: { sensitivity?: number; distance?: number }): void {

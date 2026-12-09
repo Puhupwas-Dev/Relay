@@ -147,6 +147,8 @@ function renderTutorial(): void {
 const scene = new RelayScene(viewport);
 const viewSettings = JSON.parse(localStorage.getItem('relay-view-settings') ?? '{"sensitivity":1,"distance":2.7}') as { sensitivity: number; distance: number };
 scene.configureView(viewSettings);
+let lowPowerMode = localStorage.getItem('relay-low-power') === 'true';
+scene.configurePerformance(lowPowerMode);
 const synth = new AcousticSynth();
 synth.muted = localStorage.getItem('relay-muted') === 'true';
 
@@ -284,6 +286,8 @@ settingsPanel.innerHTML = `<div class="settings-heading"><h2 id="settings-title"
   <input id="look-sensitivity" type="range" min="0.4" max="2.2" step="0.1" value="${viewSettings.sensitivity}" />
   <label for="camera-distance">Camera distance <output>${viewSettings.distance.toFixed(1)}</output></label>
   <input id="camera-distance" type="range" min="2.1" max="5.2" step="0.1" value="${viewSettings.distance}" />
+  <label class="settings-toggle" for="low-power-mode"><span>Low-power graphics</span><input id="low-power-mode" type="checkbox" ${lowPowerMode ? 'checked' : ''} /></label>
+  <p class="settings-hint">Reduces render resolution and disables dynamic shadows for slower devices.</p>
   <div class="settings-backups"><button id="export-save">Copy save backup</button><button id="import-save">Import save backup</button></div>
   <p id="save-backup-status">Backups include chamber records, challenges, fragments, and view settings.</p>
   <p>On mobile, drag to look, pinch to zoom, and use the directional pad to move.</p>`;
@@ -300,6 +304,11 @@ settingsPanel.querySelector<HTMLInputElement>('#camera-distance')?.addEventListe
   scene.configureView({ distance: viewSettings.distance });
   localStorage.setItem('relay-view-settings', JSON.stringify(viewSettings));
   settingsPanel.querySelector('label[for="camera-distance"] output')!.textContent = viewSettings.distance.toFixed(1);
+});
+settingsPanel.querySelector<HTMLInputElement>('#low-power-mode')?.addEventListener('change', (event) => {
+  lowPowerMode = (event.currentTarget as HTMLInputElement).checked;
+  localStorage.setItem('relay-low-power', String(lowPowerMode));
+  scene.configurePerformance(lowPowerMode);
 });
 settingsPanel.querySelector<HTMLButtonElement>('#export-save')?.addEventListener('click', async () => {
   const values = Object.fromEntries(SAVE_KEYS.map((key) => [key, localStorage.getItem(key)]));

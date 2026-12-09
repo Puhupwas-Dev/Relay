@@ -4,6 +4,7 @@ export const SAVE_KEYS = [
   'relay-fragment-records',
   'relay-challenge-records',
   'relay-view-settings',
+  'relay-low-power',
   'relay-muted',
   'relay-tutorial-seen',
 ] as const;
@@ -16,7 +17,7 @@ const objectRecord = (value: unknown): value is Record<string, unknown> => typeo
 const validId = (value: string) => /^[a-z0-9-]{1,80}$/u.test(value);
 
 function validRecord(key: SaveKey, value: unknown): boolean {
-  if (key === 'relay-muted' || key === 'relay-tutorial-seen') return value === 'true' || value === 'false';
+  if (key === 'relay-muted' || key === 'relay-tutorial-seen' || key === 'relay-low-power') return value === 'true' || value === 'false';
   let parsed: unknown;
   try { parsed = JSON.parse(value as string); } catch { return false; }
   if (!objectRecord(parsed) || Object.keys(parsed).length > 128) return false;

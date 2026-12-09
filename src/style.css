@@ -161,6 +161,9 @@ button.active { border-color: var(--mint); color: var(--mint); background: #1643
 .settings-card label { display: flex; justify-content: space-between; margin: 11px 0 5px; color: #c5d8d7; font-size: 12px; }
 .settings-card label output { color: var(--mint); font-family: ui-monospace, monospace; }
 .settings-card input[type="range"] { width: 100%; accent-color: var(--mint); }
+.settings-card label.settings-toggle { align-items: center; margin-top: 15px; }
+.settings-toggle input { width: 18px; height: 18px; accent-color: var(--mint); }
+.settings-card .settings-hint { margin-top: 5px; }
 .settings-card p { margin: 12px 0 0; color: #8fa9ab; font-size: 11px; line-height: 1.5; }
 .settings-backups { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 15px; padding-top: 12px; border-top: 1px solid var(--line); }
 .settings-backups button { flex: 1; min-width: 120px; }
