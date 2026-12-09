@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it } from './vitest-shim.ts';
 import { createInitialState, stepGame } from '../src/sim/engine.ts';
 import { CHAMBERS } from '../src/levels/chambers.ts';
 import { WORLD_LEVELS } from '../src/levels/world-01.ts';

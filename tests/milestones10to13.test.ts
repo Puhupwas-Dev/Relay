@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it } from './vitest-shim.ts';
 import { RESONANCE_LOCKS, computeHarmonicIntervalRatio, evaluateHarmonicInput } from '../src/sim/harmonics.ts';
 import { ASCENT_TIERS, computeMasteryScore } from '../src/sim/mastery.ts';
 import { generateSeededExpeditionLevel } from '../src/sim/expedition.ts';
