@@ -15,6 +15,7 @@ import { planRoute } from '../src/sim/planner.ts';
 import { decodeRelaySave, encodeRelaySave } from '../src/sim/save.ts';
 import { campaignSummary } from '../src/sim/campaign.ts';
 import { pixelRatioForQuality } from '../src/render/quality.ts';
+import { clampAudioVolume } from '../src/audio/volume.ts';
 import { createDraftLevel, decodePuzzleFragment, editDraftCell, encodePuzzleFragment, validateDraftLevel } from '../src/levels/editor.ts';
 
 test('crystal amplifies and moss dampens effective range', () => {
@@ -500,6 +501,7 @@ test('save backups round-trip supported campaign data and reject unsafe records'
     'relay-challenge-records': JSON.stringify({ 'chamber-01': ['quiet-route', 'on-par'] }),
     'relay-view-settings': JSON.stringify({ sensitivity: 1.2, distance: 3.4 }),
     'relay-low-power': 'true',
+    'relay-volume': '0.55',
     'relay-muted': 'true',
     'relay-tutorial-seen': 'false',
   } as const;
@@ -536,4 +538,11 @@ test('low-power renderer clamps pixel ratio for slow and high-density devices', 
   assert.equal(pixelRatioForQuality(3, false), 1.65);
   assert.equal(pixelRatioForQuality(0.5, true), 0.75);
   assert.equal(pixelRatioForQuality(Number.NaN, false), 1);
+});
+
+test('audio volume stays within a predictable master gain range', () => {
+  assert.equal(clampAudioVolume(-1), 0);
+  assert.equal(clampAudioVolume(0.42), 0.42);
+  assert.equal(clampAudioVolume(4), 1);
+  assert.equal(clampAudioVolume(Number.NaN), 0.7);
 });

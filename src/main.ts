@@ -151,6 +151,7 @@ let lowPowerMode = localStorage.getItem('relay-low-power') === 'true';
 scene.configurePerformance(lowPowerMode);
 const synth = new AcousticSynth();
 synth.muted = localStorage.getItem('relay-muted') === 'true';
+synth.setVolume(Number(localStorage.getItem('relay-volume') ?? '0.7'));
 
 interface InstallPromptEvent extends Event {
   prompt: () => Promise<void>;
@@ -286,10 +287,12 @@ settingsPanel.innerHTML = `<div class="settings-heading"><h2 id="settings-title"
   <input id="look-sensitivity" type="range" min="0.4" max="2.2" step="0.1" value="${viewSettings.sensitivity}" />
   <label for="camera-distance">Camera distance <output>${viewSettings.distance.toFixed(1)}</output></label>
   <input id="camera-distance" type="range" min="2.1" max="5.2" step="0.1" value="${viewSettings.distance}" />
+  <label for="audio-volume">Sound volume <output>${Math.round(synth.volume * 100)}%</output></label>
+  <input id="audio-volume" type="range" min="0" max="1" step="0.05" value="${synth.volume}" />
   <label class="settings-toggle" for="low-power-mode"><span>Low-power graphics</span><input id="low-power-mode" type="checkbox" ${lowPowerMode ? 'checked' : ''} /></label>
   <p class="settings-hint">Reduces render resolution and disables dynamic shadows for slower devices.</p>
   <div class="settings-backups"><button id="export-save">Copy save backup</button><button id="import-save">Import save backup</button></div>
-  <p id="save-backup-status">Backups include chamber records, challenges, fragments, and view settings.</p>
+  <p id="save-backup-status">Backups include campaign records, challenges, fragments, and device preferences.</p>
   <p>On mobile, drag to look, pinch to zoom, and use the directional pad to move.</p>`;
 viewport.appendChild(settingsPanel);
 settingsPanel.querySelector('button')?.addEventListener('click', () => { settingsPanel.hidden = true; });
@@ -304,6 +307,11 @@ settingsPanel.querySelector<HTMLInputElement>('#camera-distance')?.addEventListe
   scene.configureView({ distance: viewSettings.distance });
   localStorage.setItem('relay-view-settings', JSON.stringify(viewSettings));
   settingsPanel.querySelector('label[for="camera-distance"] output')!.textContent = viewSettings.distance.toFixed(1);
+});
+settingsPanel.querySelector<HTMLInputElement>('#audio-volume')?.addEventListener('input', (event) => {
+  synth.setVolume(Number((event.currentTarget as HTMLInputElement).value));
+  localStorage.setItem('relay-volume', String(synth.volume));
+  settingsPanel.querySelector('label[for="audio-volume"] output')!.textContent = `${Math.round(synth.volume * 100)}%`;
 });
 settingsPanel.querySelector<HTMLInputElement>('#low-power-mode')?.addEventListener('change', (event) => {
   lowPowerMode = (event.currentTarget as HTMLInputElement).checked;

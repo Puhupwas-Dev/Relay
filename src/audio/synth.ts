@@ -1,4 +1,5 @@
 import type { Band } from '../sim/types.ts';
+import { clampAudioVolume } from './volume.ts';
 
 const BAND_HZ: Record<Band, number> = {
   low: 155,
@@ -8,7 +9,9 @@ const BAND_HZ: Record<Band, number> = {
 
 export class AcousticSynth {
   private ctx: AudioContext | null = null;
+  private master: GainNode | null = null;
   public muted = false;
+  public volume = 0.7;
 
   private ensureContext(): AudioContext | null {
     if (this.muted || typeof window === 'undefined') return null;
@@ -19,11 +22,19 @@ export class AcousticSynth {
           .webkitAudioContext;
       if (!AudioCtx) return null;
       this.ctx = new AudioCtx();
+      this.master = this.ctx.createGain();
+      this.master.gain.value = clampAudioVolume(this.volume);
+      this.master.connect(this.ctx.destination);
     }
     if (this.ctx.state === 'suspended') {
       void this.ctx.resume();
     }
     return this.ctx;
+  }
+
+  public setVolume(value: number): void {
+    this.volume = clampAudioVolume(value);
+    if (this.master && this.ctx) this.master.gain.setTargetAtTime(this.volume, this.ctx.currentTime, 0.025);
   }
 
   public playBand(band: Band, relayHop = false): void {
@@ -44,7 +55,7 @@ export class AcousticSynth {
     gain.gain.exponentialRampToValueAtTime(0.0008, now + 0.32);
 
     osc.connect(gain);
-    gain.connect(ctx.destination);
+    gain.connect(this.master ?? ctx.destination);
     osc.start(now);
     osc.stop(now + 0.34);
   }
@@ -63,7 +74,7 @@ export class AcousticSynth {
       gain.gain.setValueAtTime(0.09, now);
       gain.gain.exponentialRampToValueAtTime(0.0008, now + 0.26);
       osc.connect(gain);
-      gain.connect(ctx.destination);
+      gain.connect(this.master ?? ctx.destination);
       osc.start(now);
       osc.stop(now + 0.28);
     });
