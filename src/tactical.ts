@@ -4,4 +4,5 @@ export type TacticalGadgetId =
   | 'pulse_snare'
   | 'emp_ping'
   | 'null-chime'
-  | 'phase-lure';
+  | 'phase-lure'
+  | 'sonic-flare';

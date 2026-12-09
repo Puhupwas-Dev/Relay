@@ -9,7 +9,7 @@ export type DistrictId =
   | 'abyssal'
   | string;
 
-export type HearingLevel = 'low' | 'mid' | 'high';
+export type HearingLevel = 'low' | 'mid' | 'high' | 'all' | 'none' | string;
 
 export interface Vec3 {
   x: number;
@@ -24,10 +24,14 @@ export interface GridPoint {
 
 export interface AcousticPulse {
   id?: string;
-  origin: GridPoint | Vec3;
-  band: Band;
+  origin?: GridPoint | Vec3;
+  source?: Vec3;
+  band?: Band;
+  amplitude?: number;
   radius?: number;
   strength?: number;
+  district?: DistrictId;
+  timestamp?: number;
   viaRelayIds?: string[];
 }
 
@@ -70,7 +74,14 @@ export interface TurnAction {
 }
 
 export interface SaveSnapshot {
-  version: number;
+  version: number | string;
   timestamp?: number;
-  records: Record<string, string>;
+  records?: Record<string, string>;
+  district?: DistrictId;
+  playerPos?: Vec3;
+  health?: number;
+  hp?: number;
+  stamina?: number;
+  credits?: number;
+  sentinelAlert?: number;
 }
