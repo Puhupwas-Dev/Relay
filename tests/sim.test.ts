@@ -9,6 +9,7 @@ import { availableChallengeCount, earnedChallenges, evaluateChallenges } from '.
 import { tideAtTurn } from '../src/sim/tides.ts';
 import { parseReplay, ReplayTimeline } from '../src/sim/replay.ts';
 import { inspectRelayNetwork } from '../src/sim/network.ts';
+import { FIELD_NOTES, journalProgress } from '../src/sim/journal.ts';
 import { createDraftLevel, decodePuzzleFragment, editDraftCell, encodePuzzleFragment, validateDraftLevel } from '../src/levels/editor.ts';
 
 test('crystal amplifies and moss dampens effective range', () => {
@@ -407,4 +408,14 @@ test('relay network map identifies band changes, feedback loops, and isolated pa
   assert.deepEqual(new Set(view.cycles), new Set(['a', 'b']));
   assert.deepEqual(view.disconnected, ['a', 'b']);
   assert.equal(view.nodes[0].overloaded, true);
+});
+
+test('field journal unlocks authored notes at fragment milestones and clamps progress', () => {
+  assert.equal(FIELD_NOTES.length, 12);
+  assert.equal(journalProgress(0).unlocked.length, 0);
+  assert.equal(journalProgress(2).remaining, 1);
+  assert.equal(journalProgress(3).unlocked[1].id, 'note-02');
+  assert.equal(journalProgress(100).unlocked.length, FIELD_NOTES.length);
+  assert.equal(journalProgress(Number.NaN).found, 0);
+  assert.equal(journalProgress(-4).found, 0);
 });

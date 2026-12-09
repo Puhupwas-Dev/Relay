@@ -10,6 +10,7 @@ import { RelayScene } from './render/RelayScene.ts';
 import { canTossTo, createInitialState, stepGame } from './sim/engine.ts';
 import { parseReplay, ReplayTimeline, serializeReplay } from './sim/replay.ts';
 import { inspectRelayNetwork } from './sim/network.ts';
+import { journalProgress } from './sim/journal.ts';
 import { gradeClear } from './sim/scoring.ts';
 import { availableChallengeCount, earnedChallenges, evaluateChallenges } from './sim/challenges.ts';
 import type { Band, GameState, LevelDefinition, PlayerAction } from './sim/types.ts';
@@ -81,6 +82,13 @@ networkPanel.hidden = true;
 networkPanel.setAttribute('role', 'dialog');
 networkPanel.setAttribute('aria-label', 'Relay network map');
 viewport.appendChild(networkPanel);
+
+const journalPanel = document.createElement('aside');
+journalPanel.className = 'journal-panel';
+journalPanel.hidden = true;
+journalPanel.setAttribute('role', 'dialog');
+journalPanel.setAttribute('aria-label', 'Field journal');
+viewport.appendChild(journalPanel);
 
 const tutorialSteps = [
   { title: 'Listen to the chamber', text: 'Your goal is the glowing exit. The sentinel patrols and reacts to sounds it can hear.' },
@@ -456,6 +464,20 @@ function renderNetwork(): void {
   });
 }
 
+function renderJournal(): void {
+  if (journalPanel.hidden) return;
+  const records = JSON.parse(localStorage.getItem('relay-fragment-records') ?? '{}') as Record<string, number>;
+  const progress = journalProgress(Object.values(records).reduce((total, count) => total + (Number.isFinite(count) ? count : 0), 0));
+  journalPanel.innerHTML = `<div class="journal-heading"><div><span>RECOVERED ARCHIVE</span><h2>Field journal</h2></div><button data-journal-close aria-label="Close field journal">×</button></div>
+    <div class="journal-progress"><strong>${progress.unlocked.length} / ${progress.total}</strong><span>${progress.next ? `${progress.remaining} more fragment${progress.remaining === 1 ? '' : 's'} to recover` : 'Archive complete'}</span></div>
+    <div class="journal-entries">${Array.from({ length: progress.total }, (_, index) => {
+      const entry = progress.unlocked[index];
+      return entry ? `<article class="journal-entry"><span>${escapeHtml(entry.source)}</span><h3>${escapeHtml(entry.title)}</h3><p>${escapeHtml(entry.text)}</p></article>`
+        : `<article class="journal-entry journal-locked" aria-label="Undiscovered note"><span>UNRECOVERED · ${String(index + 1).padStart(2, '0')}</span><h3>Signal incomplete</h3><p>Collect more resonance fragments to restore this field note.</p></article>`;
+    }).join('')}</div>`;
+  journalPanel.querySelector('[data-journal-close]')?.addEventListener('click', () => { journalPanel.hidden = true; });
+}
+
 function moveRelative(direction: 'forward' | 'back' | 'left' | 'right'): void {
   const vector = scene.relativeMove(direction);
   dispatch({ type: 'move', dx: vector.x, dz: vector.z });
@@ -564,6 +586,7 @@ function renderHud(): void {
   selector.onchange = () => loadChamber(Number(selector.value));
   controls.appendChild(selector);
   renderNetwork();
+  renderJournal();
 
   const bands: Band[] = ['low', 'mid', 'high'];
   for (const band of bands) {
@@ -578,6 +601,7 @@ function renderHud(): void {
     ['How to play', () => { tutorialIndex = 0; tutorial.hidden = false; renderTutorial(); }],
     ['Challenges', () => { challengePanel.hidden = !challengePanel.hidden; renderChallenges(); }],
     ['Network Map', () => { networkPanel.hidden = !networkPanel.hidden; renderNetwork(); }],
+    ['Field Journal', () => { journalPanel.hidden = !journalPanel.hidden; renderJournal(); }],
     ['Settings', () => { editorPanel.hidden = true; settingsPanel.hidden = !settingsPanel.hidden; }],
     ['Level Lab', () => { settingsPanel.hidden = true; editorPanel.hidden = !editorPanel.hidden; if (!editorPanel.hidden) drawEditor(); }],
     ['Pulse (Space)', () => dispatch({ type: 'pulse', band: state.selectedBand })],
