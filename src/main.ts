@@ -1,3 +1,7 @@
+let lastAcousticCaption = '';
+function formatAcousticCaption(band: unknown, relayCount: number): string {
+  return `[${String(band ?? 'pulse')}] via ${relayCount} relay(s)`;
+}
 import { createInitialPointerState, releasePointerCaptureState, selectMenuOption, shouldAllowDomControlClick, updatePointerMove } from './sim/library/pointerAndMenuGuard.ts';
 import './style.css';
 import { AcousticSynth } from './audio/synth.ts';

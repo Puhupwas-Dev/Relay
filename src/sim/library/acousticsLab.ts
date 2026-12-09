@@ -34,6 +34,7 @@ const BAND_BASE_HZ: Record<Band, number> = {
 };
 
 const SURFACE_ABSORPTION: Record<TileKind, number> = {
+  wall: 0.9,
   floor: 0.18,
   moss: 0.72,
   crystal: 0.05,
@@ -50,6 +51,7 @@ export function computeSurfaceAbsorption(tile: TileKind, crouched = false): numb
 
 export function synthesizeRoomProfile(state: GameState): RoomAcousticProfile {
   const counts: Record<TileKind, number> = {
+  wall: 0,
     floor: 0,
     moss: 0,
     crystal: 0,

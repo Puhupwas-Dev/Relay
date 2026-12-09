@@ -8,7 +8,8 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "verify:levels": "node --experimental-strip-types scripts/verify-levels.ts",
-    "test": "node --experimental-strip-types --test tests/*.test.ts"
+    "test": "node --experimental-strip-types --test tests/*.test.ts",
+    "check": "node --experimental-strip-types --test tests/*.test.ts && tsc --noEmit"
   },
   "dependencies": {
     "three": "^0.170.0"

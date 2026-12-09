@@ -207,3 +207,5 @@ export interface GameState {
   softSolesEquipped: boolean;
   beaconTunerEquipped: boolean;
 }
+
+export type { SentinelState, TurnAction } from '../types.ts';

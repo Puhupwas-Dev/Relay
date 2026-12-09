@@ -88,7 +88,7 @@ export function evaluateSentinelPerception(
 
 export function buildPatrolSchedule(sentinel: SentinelState): PatrolScheduleEntry[] {
   const bands: Band[] = ['low', 'mid', 'high'];
-  return sentinel.patrol.map((pos, idx) => ({
+  return sentinel.patrol.map((pos: { x: number; z: number }, idx: number) => ({
     index: idx,
     pos: { x: pos.x, z: pos.z },
     dwellTurns: sentinel.archetype === 'warden' ? 2 : 1,

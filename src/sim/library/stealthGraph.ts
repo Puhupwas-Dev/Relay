@@ -83,7 +83,7 @@ export function planSafestStealthStep(state: GameState): StealthRoutePlan {
     }
   }
 
-  const exitDist = Math.abs(state.exitPos.x - bestPos.x) + Math.abs(state.exitPos.z - bestPos.z);
+  const exitDist = Math.abs(((state as { exitPos?: { x: number; z: number } }).exitPos ?? { x: 0, z: 0 }).x - bestPos.x) + Math.abs(((state as { exitPos?: { x: number; z: number } }).exitPos ?? { x: 0, z: 0 }).z - bestPos.z);
   return {
     waypoints: [{ ...state.player }, bestPos],
     totalRisk: Number(Math.max(0, bestRisk).toFixed(3)),
