@@ -26,6 +26,7 @@ import { computeShelterBonuses, createInitialShelterState, restAtShelter, saniti
 import { campaignSummary } from './sim/campaign.ts';
 import { gradeClear } from './sim/scoring.ts';
 import { availableChallengeCount, earnedChallenges, evaluateChallenges } from './sim/challenges.ts';
+import { formatTimeRemaining, levelTimeLimitSeconds, timeIsCritical } from './sim/levelTimer.ts';
 import type { Band, GameState, LevelDefinition, PlayerAction } from './sim/types.ts';
 
 const root = document.getElementById('app');
@@ -120,6 +121,14 @@ chapterCard.hidden = true;
 viewport.appendChild(chapterCard);
 let chapterCardOpen = false;
 
+const outcomePanel = document.createElement('section');
+outcomePanel.className = 'outcome-overlay';
+outcomePanel.hidden = true;
+outcomePanel.setAttribute('role', 'dialog');
+outcomePanel.setAttribute('aria-modal', 'true');
+outcomePanel.setAttribute('aria-labelledby', 'outcome-title');
+viewport.appendChild(outcomePanel);
+
 const challengePanel = document.createElement('aside');
 challengePanel.className = 'challenge-panel';
 challengePanel.hidden = true;
@@ -173,7 +182,8 @@ const tutorialSteps = [
   { title: 'Choose an echo band', text: 'Low, mid, and high pulses travel differently. Relays only accept their marked band and may forward a new one.' },
   { title: 'Route the sound', text: 'Pulse with Space or click a reachable tile to toss an echo. Watch the rings and glowing relay links to see where it travels.' },
   { title: 'Read the sentinel', text: 'Amber means it is investigating; red means it has spotted you. Blue relay wardens follow routed echoes, violet blind listeners rely on sound, and green echo hunters detect farther away.' },
-  { title: 'Reach the exit quietly', text: 'Reach the exit to clear the chamber. Stay within the noise budget and turn par for the best result.' },
+  { title: 'Reach the exit before time runs out', text: 'Each chamber has a visible countdown. Reach the exit before it expires; larger worlds receive more time. A wall gives a short low tone when it blocks your step.' },
+  { title: 'Clear or retry', text: 'A clear shows your grade and starts the next chamber after five seconds. A caught or timed-out run shows a retry screen, and caught runs can undo the last move.' },
 ];
 let tutorialIndex = 0;
 
@@ -259,6 +269,13 @@ let history: GameState[] = [];
 let notice = '';
 let replayTimeline: ReplayTimeline | null = null;
 let replayTimer: number | null = null;
+let roundDeadline: number | null = null;
+let roundRemainingMs = 0;
+let roundHasStarted = false;
+let roundTimer: number | null = null;
+let roundResult: 'complete' | 'failed' | null = null;
+let outcomeAdvanceTimer: number | null = null;
+let outcomeCountdown = 0;
 let activeEditorTool: EditorTool = 'wall';
 let decoyArmed = false;
 const editorPanel = document.createElement('section');
@@ -266,6 +283,122 @@ editorPanel.className = 'editor-card';
 editorPanel.hidden = true;
 editorPanel.setAttribute('aria-labelledby', 'editor-title');
 viewport.appendChild(editorPanel);
+
+function activeLevel(): LevelDefinition {
+  return ALL_CHAMBERS[chamberIndex] ?? draftLevel;
+}
+
+function clearOutcomeAdvance(): void {
+  if (outcomeAdvanceTimer !== null) {
+    window.clearInterval(outcomeAdvanceTimer);
+    outcomeAdvanceTimer = null;
+  }
+}
+
+function pauseRoundClock(): void {
+  if (roundDeadline !== null) {
+    roundRemainingMs = Math.max(0, roundDeadline - performance.now());
+    roundDeadline = null;
+  }
+  if (roundTimer !== null) {
+    window.clearInterval(roundTimer);
+    roundTimer = null;
+  }
+  synth.stopMusic();
+}
+
+function startRoundClock(reset = false): void {
+  if (roundTimer !== null) window.clearInterval(roundTimer);
+  if (reset || roundRemainingMs <= 0) {
+    roundRemainingMs = levelTimeLimitSeconds(activeLevel()) * 1000;
+  }
+  roundHasStarted = true;
+  roundDeadline = performance.now() + roundRemainingMs;
+  synth.startMusic();
+  let lastShownSecond = Math.ceil(roundRemainingMs / 1000);
+  roundTimer = window.setInterval(() => {
+    if (roundDeadline === null || roundResult) return;
+    roundRemainingMs = Math.max(0, roundDeadline - performance.now());
+    if (roundRemainingMs <= 0) {
+      roundDeadline = null;
+      if (roundTimer !== null) window.clearInterval(roundTimer);
+      roundTimer = null;
+      showRoundOutcome('failed', 'The time limit expired before you reached the exit.');
+      return;
+    }
+    const seconds = Math.ceil(roundRemainingMs / 1000);
+    if (seconds !== lastShownSecond) {
+      lastShownSecond = seconds;
+      renderHud();
+    }
+  }, 200);
+}
+
+function advanceToNextChamber(): void {
+  clearOutcomeAdvance();
+  outcomePanel.hidden = true;
+  roundResult = null;
+  loadChamber(chamberIndex + 1, false);
+}
+
+function showRoundOutcome(result: 'complete' | 'failed', reason = ''): void {
+  if (roundResult) return;
+  pauseRoundClock();
+  roundResult = result;
+  clearOutcomeAdvance();
+
+  if (result === 'complete') {
+    const grade = gradeClear(state);
+    outcomeCountdown = 5;
+    outcomePanel.innerHTML = `<div class="outcome-card outcome-complete"><span class="outcome-kicker">RESONANCE STABILIZED</span>
+      <div class="outcome-emblem" aria-hidden="true">✦</div><h2 id="outcome-title">Chamber cleared</h2>
+      <p class="outcome-level">${escapeHtml(state.levelName)}</p>
+      <p class="outcome-grade">${escapeHtml(grade.label)} <span>${'★'.repeat(grade.stars)}${'☆'.repeat(3 - grade.stars)}</span></p>
+      <p class="outcome-detail">${grade.withinNoise ? 'Noise budget met' : 'Noise budget exceeded'} · ${grade.withinPar ? 'turn par met' : 'turn par exceeded'} · ${state.collectedRelics.length}/${state.relics.length} fragments</p>
+      <p class="outcome-countdown">Next chamber starts in <strong data-advance-countdown>${outcomeCountdown}</strong></p>
+      <div class="outcome-actions"><button data-outcome-retry>Replay chamber</button><button class="active" data-outcome-continue>Continue now</button></div></div>`;
+    outcomePanel.querySelector('[data-outcome-continue]')?.addEventListener('click', advanceToNextChamber);
+    outcomePanel.querySelector('[data-outcome-retry]')?.addEventListener('click', () => loadChamber(chamberIndex, false));
+    outcomeAdvanceTimer = window.setInterval(() => {
+      outcomeCountdown -= 1;
+      const countdown = outcomePanel.querySelector('[data-advance-countdown]');
+      if (countdown) countdown.textContent = String(Math.max(0, outcomeCountdown));
+      if (outcomeCountdown <= 0) advanceToNextChamber();
+    }, 1000);
+  } else {
+    const canUndo = history.length > 0 && state.status === 'caught';
+    const canRespawn = state.isWorld && Boolean(state.activeCheckpointPos) && state.status === 'caught';
+    outcomePanel.innerHTML = `<div class="outcome-card outcome-failed"><span class="outcome-kicker">SIGNAL LOST</span>
+      <div class="outcome-emblem" aria-hidden="true">×</div><h2 id="outcome-title">Chamber failed</h2>
+      <p class="outcome-level">${escapeHtml(state.levelName)}</p><p class="outcome-detail">${escapeHtml(reason || 'A sentinel caught your signal.')}</p>
+      <p class="outcome-detail">${canUndo ? 'Undo your last move and try another route, or retry the chamber.' : canRespawn ? 'Return to your last Beacon or retry the world.' : 'Retry the chamber and try a different route.'}</p>
+      <div class="outcome-actions"><button data-outcome-retry>Retry chamber</button>
+      ${canUndo ? '<button data-outcome-undo>Undo last move</button>' : ''}
+      ${canRespawn ? '<button data-outcome-respawn>Respawn at Beacon</button>' : ''}</div></div>`;
+    outcomePanel.querySelector('[data-outcome-retry]')?.addEventListener('click', () => loadChamber(chamberIndex, false));
+    outcomePanel.querySelector('[data-outcome-undo]')?.addEventListener('click', () => {
+      const previous = history.pop();
+      if (!previous) return;
+      outcomePanel.hidden = true;
+      roundResult = null;
+      state = previous;
+      scene.syncState(state);
+      startRoundClock(false);
+      renderHud();
+    });
+    outcomePanel.querySelector('[data-outcome-respawn]')?.addEventListener('click', () => {
+      outcomePanel.hidden = true;
+      roundResult = null;
+      state = respawnAtCheckpoint(state);
+      scene.syncState(state);
+      startRoundClock(false);
+      renderHud();
+    });
+  }
+
+  outcomePanel.hidden = false;
+  outcomePanel.querySelector<HTMLButtonElement>('button')?.focus();
+}
 
 function drawEditor(): void {
   const tools: [EditorTool, string][] = [
@@ -499,11 +632,16 @@ function renderReplayTheatre(): void {
 }
 
 function loadChamber(idx: number, showFieldRecord = true): void {
+  clearOutcomeAdvance();
+  pauseRoundClock();
+  roundResult = null;
+  outcomePanel.hidden = true;
   stopReplayTheatre();
   chamberIndex = (idx + ALL_CHAMBERS.length) % ALL_CHAMBERS.length;
   state = createInitialState(ALL_CHAMBERS[chamberIndex], initialOptionsForCurrentProfile());
   history = [];
   notice = '';
+  roundHasStarted = false;
   chapterCardOpen = showFieldRecord;
   if (showFieldRecord) {
     const story = storyForChamber(state.levelId, state.levelName);
@@ -513,18 +651,32 @@ function loadChamber(idx: number, showFieldRecord = true): void {
     chapterCard.querySelector('button')?.addEventListener('click', () => {
       chapterCardOpen = false;
       chapterCard.hidden = true;
+      startRoundClock(false);
     });
   }
   scene.buildBoard(state);
   scene.syncState(state);
+  roundRemainingMs = levelTimeLimitSeconds(activeLevel()) * 1000;
+  if (!showFieldRecord) startRoundClock(false);
   renderHud();
 }
 
 function dispatch(action: PlayerAction): void {
-  if (replayTimeline) return;
+  if (replayTimeline || roundResult || chapterCardOpen) return;
+  if (roundDeadline === null) startRoundClock(false);
   const currentLevel = ALL_CHAMBERS[chamberIndex] ?? draftLevel;
   const next = stepGame(state, action, currentLevel);
-  if (next === state) return;
+  if (next === state) {
+    if (action.type === 'move') {
+      const destination = state.tiles[state.player.z + action.dz]?.[state.player.x + action.dx];
+      if (destination === undefined || destination === 'wall' || destination === 'void') {
+        synth.playBlocked();
+        notice = 'A wall blocks that step.';
+        renderHud();
+      }
+    }
+    return;
+  }
   const foundFragment = next.collectedRelics.length > state.collectedRelics.length;
   if (foundFragment) {
     const latestKey = next.collectedRelics[next.collectedRelics.length - 1];
@@ -586,6 +738,8 @@ function dispatch(action: PlayerAction): void {
   }
   if (foundFragment) notice = `Resonance fragment recovered · ${state.collectedRelics.length}/${state.relics.length} found in this chamber.`;
   if (action.type === 'crouch' && state.status !== 'caught') notice = state.playerCrouched ? 'Crouched · movement is quiet and harder to spot.' : 'Standing · full movement speed and visibility.';
+  if (state.status === 'won') showRoundOutcome('complete');
+  else if (state.status === 'caught') showRoundOutcome('failed', 'A sentinel detected and caught you.');
   renderHud();
 }
 
@@ -896,12 +1050,17 @@ function renderHud(): void {
     state.noiseSpent <= state.noiseBudget ? 'Quiet OK' : 'Over noise budget';
   const grade = state.status === 'won' ? gradeClear(state) : null;
   const survival = summarizeSurvival(state);
+  const timeLimit = levelTimeLimitSeconds(activeLevel()) * 1000;
+  const timeLeft = roundDeadline === null
+    ? roundHasStarted ? roundRemainingMs : timeLimit
+    : Math.max(0, roundDeadline - performance.now());
   renderShelter();
   hud.innerHTML = `
     <div class="pill">
       <strong>Relay</strong>
       <span>${escapeHtml(state.levelName)}</span>
       <span>Turn ${state.turn}/${state.parTurns}</span>
+      <span class="round-clock ${timeIsCritical(timeLeft) ? 'round-clock-critical' : ''}" role="timer" aria-label="Time remaining ${formatTimeRemaining(timeLeft)}">Time ${formatTimeRemaining(timeLeft)}</span>
       <span class="survival-badge condition-${survival.conditionLabel.toLowerCase()}" aria-label="Health, stamina, and lives">${survival.healthText} · ${survival.staminaText} · ${survival.livesText} [${survival.conditionLabel}]</span>
       <span>Shards: ${inventoryState.shards}</span>
       <span>Noise ${state.noiseSpent}/${state.noiseBudget} (${quietFlag})</span>
@@ -1003,7 +1162,8 @@ function renderHud(): void {
     [
       synth.muted ? 'Unmute' : 'Mute',
       () => {
-        synth.muted = !synth.muted;
+        synth.setMuted(!synth.muted);
+        if (!synth.muted && roundDeadline !== null && !roundResult) synth.startMusic();
         localStorage.setItem('relay-muted', String(synth.muted));
         renderHud();
       },
@@ -1051,6 +1211,7 @@ function renderHud(): void {
 
 window.addEventListener('keydown', (e) => {
   const key = e.key.toLowerCase();
+  if (roundResult && !['r', 'n', 'p'].includes(key)) return;
   if (key === 'w' || e.key === 'ArrowUp') moveRelative('forward', e.shiftKey);
   else if (key === 's' || e.key === 'ArrowDown') moveRelative('back', e.shiftKey);
   else if (key === 'a' || e.key === 'ArrowLeft') moveRelative('left', e.shiftKey);
@@ -1098,6 +1259,11 @@ viewport.addEventListener('click', (e) => {
 });
 
 window.addEventListener('resize', () => scene.resize());
+
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) synth.stopMusic();
+  else if (roundDeadline !== null && roundResult === null && state.status === 'playing') synth.startMusic();
+});
 
 const gamepadInput = new GamepadInput();
 window.addEventListener('gamepadconnected', () => { notice = 'Controller connected · left stick or D-pad to move.'; renderHud(); });

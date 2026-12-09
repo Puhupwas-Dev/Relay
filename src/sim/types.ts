@@ -118,6 +118,8 @@ export interface LevelDefinition {
   id: string;
   name: string;
   parTurns: number;
+  /** Optional per-level real-time budget; otherwise derived from level size and par. */
+  timeLimitSeconds?: number;
   noiseBudget: number;
   width: number;
   height: number;

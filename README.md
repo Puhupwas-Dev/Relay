@@ -13,6 +13,8 @@ npm run dev
 
 The first-run field guide introduces movement, sound bands, relays, sentinels, and the exit objective. Crouching costs a turn, silences footsteps, and shortens sentinel vision. Use the **How to play** button to reopen the guide at any time.
 
+Every chamber has a real-time countdown shown in the HUD. Authored levels can set `timeLimitSeconds`; otherwise small chambers receive at least three minutes and large worlds receive a longer budget based on their area and turn par. A quiet procedural ambient score begins after the player enters the chamber, follows the saved mute and volume settings, and fades when a run ends or the tab is hidden. Walking into a wall plays a short low blocked-step cue. Clearing a chamber opens a results card and automatically begins the next chamber after five seconds; caught and timed-out runs show retry options, with undo or Beacon respawn available when appropriate.
+
 | Action | Keyboard / pointer | Touch |
 | --- | --- | --- |
 | Move | `WASD` or arrow keys | Direction pad |
