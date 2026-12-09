@@ -8,13 +8,14 @@ export class AcousticEngine {
     return pulse;
   }
   getAudibilityAt(listener: Vec3, pulse: AcousticPulse): number {
+    if (!pulse.source) return 0;
     const dist = Math.hypot(listener.x - pulse.source.x, listener.y - pulse.source.y, listener.z - pulse.source.z);
-    if (dist >= pulse.radius) return 0;
-    return Number((pulse.amplitude * (1 - dist / pulse.radius)).toFixed(4));
+    if (pulse.radius === undefined || dist >= pulse.radius) return 0;
+    return Number(((pulse.amplitude ?? 0) * (1 - dist / pulse.radius)).toFixed(4));
   }
   prune(olderThanMs: number, now = Date.now()): number {
     const before = this.pulses.length;
-    this.pulses = this.pulses.filter((p) => now - p.timestamp <= olderThanMs);
+    this.pulses = this.pulses.filter((p) => typeof p.timestamp === "number" && now - p.timestamp <= olderThanMs);
     return before - this.pulses.length;
   }
   activeCount(): number { return this.pulses.length; }

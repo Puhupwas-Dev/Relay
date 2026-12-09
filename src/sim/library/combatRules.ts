@@ -12,6 +12,10 @@ export interface CounterPlayOutcome {
 
 export function computeGadgetStaminaCost(gadgetId: TacticalGadgetId, crouched: boolean): number {
   const baseCost: Record<TacticalGadgetId, number> = {
+    decoy: 12,
+    dampener: 14,
+    pulse_snare: 16,
+    emp_ping: 18,
     'null-chime': 12,
     'phase-lure': 18,
     'sonic-flare': 24,

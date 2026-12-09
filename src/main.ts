@@ -535,6 +535,7 @@ function dispatch(action: PlayerAction): void {
 
   for (const ev of state.lastEvents) {
     synth.playBand(ev.band, ev.viaRelayIds.length > 0, ev.viaRelayIds.length);
+  let lastAcousticCaption = '';
     lastAcousticCaption = formatAcousticCaption(ev.band, ev.viaRelayIds.length);
   }
   if (state.status === 'won' || state.status === 'caught') {
