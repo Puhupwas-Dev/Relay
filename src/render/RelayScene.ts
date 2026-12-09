@@ -19,6 +19,11 @@ export class RelayScene {
   private raycaster = new THREE.Raycaster();
   private floorMeshes: THREE.Mesh[] = [];
   private waterMeshes: THREE.Mesh[] = [];
+  private chunkGroups = new Map<string, THREE.Group>();
+  private activeChunkSet = new Set<string>();
+  private isWorldBoard = false;
+  private boardChunkSize = 16;
+  private keyLight?: THREE.DirectionalLight;
   private tidePhase: TidePhase = 'still';
   private rings: EchoRing[] = [];
   private nextRingId = 1;
@@ -104,6 +109,8 @@ export class RelayScene {
     key.shadow.camera.bottom = -24;
     key.shadow.bias = -0.00035;
     this.scene.add(key);
+    this.scene.add(key.target);
+    this.keyLight = key;
 
     const rim = new THREE.DirectionalLight(0x43c9e7, 1.1);
     rim.position.set(-14, 10, -12);
@@ -369,20 +376,73 @@ export class RelayScene {
       particlePositions.needsUpdate = true;
     }
 
+    this.chunkGroups.clear();
+    this.activeChunkSet = new Set(state.activeChunkKeys);
+    this.isWorldBoard = state.isWorld;
+    this.boardChunkSize = state.chunkSize || 16;
+
+    const getChunkGroup = (x: number, z: number): THREE.Group => {
+      const cx = Math.floor(x / this.boardChunkSize);
+      const cz = Math.floor(z / this.boardChunkSize);
+      const key = `${cx},${cz}`;
+      let group = this.chunkGroups.get(key);
+      if (!group) {
+        group = new THREE.Group();
+        group.visible = !this.isWorldBoard || this.activeChunkSet.size === 0 || this.activeChunkSet.has(key);
+        this.chunkGroups.set(key, group);
+        this.boardGroup.add(group);
+      }
+      return group;
+    };
+
     const doorCoords = new Set(state.doors.map((d) => `${d.x},${d.z}`));
+
+    if (this.isWorldBoard) {
+      // Group static walls per chunk into InstancedMesh for high FPS on 1,500+ tile worlds
+      const wallsByChunk = new Map<string, { x: number; z: number }[]>();
+      for (let z = 0; z < state.height; z++) {
+        for (let x = 0; x < state.width; x++) {
+          if (state.tiles[z][x] === 'wall' && !doorCoords.has(`${x},${z}`)) {
+            const key = `${Math.floor(x / this.boardChunkSize)},${Math.floor(z / this.boardChunkSize)}`;
+            const list = wallsByChunk.get(key);
+            if (list) list.push({ x, z });
+            else wallsByChunk.set(key, [{ x, z }]);
+          }
+        }
+      }
+      const dummy = new THREE.Object3D();
+      for (const [key, positions] of wallsByChunk.entries()) {
+        const [cx, cz] = key.split(',').map(Number);
+        const group = getChunkGroup(cx * this.boardChunkSize, cz * this.boardChunkSize);
+        const inst = new THREE.InstancedMesh(wallGeo, wallMat, positions.length);
+        inst.castShadow = true;
+        inst.receiveShadow = true;
+        positions.forEach((pos, idx) => {
+          dummy.position.set(pos.x, 0.29, pos.z);
+          dummy.updateMatrix();
+          inst.setMatrixAt(idx, dummy.matrix);
+        });
+        inst.instanceMatrix.needsUpdate = true;
+        group.add(inst);
+        this.wallMeshes.push(inst as unknown as THREE.Mesh);
+      }
+    }
 
     for (let z = 0; z < state.height; z++) {
       for (let x = 0; x < state.width; x++) {
         const kind = state.tiles[z][x];
         if (kind === 'void') continue;
+        const group = getChunkGroup(x, z);
 
         if (kind === 'wall' && !doorCoords.has(`${x},${z}`)) {
-          const wall = new THREE.Mesh(wallGeo, wallMat);
-          wall.position.set(x, 0.29, z);
-          wall.castShadow = true;
-          wall.receiveShadow = true;
-          this.boardGroup.add(wall);
-          this.wallMeshes.push(wall);
+          if (!this.isWorldBoard) {
+            const wall = new THREE.Mesh(wallGeo, wallMat);
+            wall.position.set(x, 0.29, z);
+            wall.castShadow = true;
+            wall.receiveShadow = true;
+            group.add(wall);
+            this.wallMeshes.push(wall);
+          }
           continue;
         }
 
@@ -402,7 +462,7 @@ export class RelayScene {
         tile.position.set(x, -0.11, z);
         tile.receiveShadow = true;
         tile.userData = { gridX: x, gridZ: z, tileKind: kind, collapsing: false };
-        this.boardGroup.add(tile);
+        group.add(tile);
         this.floorMeshes.push(tile);
         if (kind === 'water') this.waterMeshes.push(tile);
       }
@@ -412,6 +472,12 @@ export class RelayScene {
   public syncState(state: GameState): void {
     this.tidePhase = state.tidePhase;
     this.playerCrouched = state.playerCrouched;
+    if (this.isWorldBoard && state.activeChunkKeys.length > 0) {
+      this.activeChunkSet = new Set(state.activeChunkKeys);
+      for (const [key, group] of this.chunkGroups.entries()) {
+        group.visible = this.activeChunkSet.has(key);
+      }
+    }
     for (const mesh of this.floorMeshes) {
       const { gridX, gridZ, tileKind } = mesh.userData as { gridX: number; gridZ: number; tileKind: string };
       if (tileKind !== 'fragile') continue;
@@ -447,6 +513,20 @@ export class RelayScene {
       halo.rotation.x = Math.PI / 2;
       this.dynamicGroup.add(halo);
       this.relicActors.push(halo);
+    }
+
+    if (state.activeDecoy) {
+      const decoyMesh = new THREE.Mesh(
+        new THREE.OctahedronGeometry(0.18, 1),
+        new THREE.MeshStandardMaterial({
+          color: BAND_COLORS[state.activeDecoy.band],
+          emissive: BAND_COLORS[state.activeDecoy.band],
+          emissiveIntensity: 1.25,
+          roughness: 0.25,
+        }),
+      );
+      decoyMesh.position.set(state.activeDecoy.x, 0.26, state.activeDecoy.z);
+      this.dynamicGroup.add(decoyMesh);
     }
 
     // Dynamic relay links (reflects growing network rewrites)
@@ -675,6 +755,11 @@ export class RelayScene {
     const motion = this.reducedMotion ? 0.1 : 1;
     const ease = 1 - Math.exp(-dt * 5.5);
     this.focus.lerp(this.desiredFocus, ease);
+    if (this.keyLight && this.isWorldBoard) {
+      this.keyLight.position.set(this.focus.x + 12, 22, this.focus.z + 10);
+      this.keyLight.target.position.set(this.focus.x, 0, this.focus.z);
+      this.keyLight.target.updateMatrixWorld();
+    }
     this.yaw += Math.atan2(Math.sin(this.desiredYaw - this.yaw), Math.cos(this.desiredYaw - this.yaw)) * ease;
     this.pitch = THREE.MathUtils.damp(this.pitch, this.desiredPitch, 7, dt);
     this.applyChaseView();

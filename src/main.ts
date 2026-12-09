@@ -1,19 +1,25 @@
+import { createInitialPointerState, releasePointerCaptureState, selectMenuOption, shouldAllowDomControlClick, updatePointerMove } from './sim/library/pointerAndMenuGuard.ts';
 import './style.css';
 import { AcousticSynth } from './audio/synth.ts';
 import { CHAMBERS } from './levels/chambers.ts';
 import { EXPANSION_CHAMBERS } from './levels/expansion.ts';
+import { WORLD_LEVELS } from './levels/world-01.ts';
 import { dailySeed, generateChamber } from './levels/generator.ts';
 import { storyForChamber } from './levels/story.ts';
 import { createDraftLevel, decodePuzzleFragment, editDraftCell, encodePuzzleFragment, validateDraftLevel } from './levels/editor.ts';
 import type { EditorTool } from './levels/editor.ts';
 import { RelayScene } from './render/RelayScene.ts';
 import { canTossTo, createInitialState, stepGame } from './sim/engine.ts';
+import { buildWorldOverview, respawnAtCheckpoint } from './sim/world.ts';
 import { parseReplay, ReplayTimeline, serializeReplay } from './sim/replay.ts';
 import { inspectRelayNetwork } from './sim/network.ts';
 import { journalProgress } from './sim/journal.ts';
 import { GamepadInput } from './sim/gamepad.ts';
 import { planRoute } from './sim/planner.ts';
-import { decodeRelaySave, encodeRelaySave, SAVE_KEYS } from './sim/save.ts';
+import { decodeRelaySave, encodeRelaySave, parseDifficulty, SAVE_KEYS } from './sim/save.ts';
+import { applyBeaconRecovery, DIFFICULTY_PRESETS, summarizeSurvival, type DifficultyPreset } from './sim/survival.ts';
+import { consumeInventoryItem, createEmptyInventory, grantValidatedReward, purchaseShopItem, sanitizeInventory, SHOP_CATALOG, type PersistentInventoryState } from './sim/inventory.ts';
+import { computeShelterBonuses, createInitialShelterState, restAtShelter, sanitizeShelterState, SHELTER_UPGRADES, upgradeShelter, type ShelterState, type ShelterUpgradeId } from './sim/shelter.ts';
 import { campaignSummary } from './sim/campaign.ts';
 import { gradeClear } from './sim/scoring.ts';
 import { availableChallengeCount, earnedChallenges, evaluateChallenges } from './sim/challenges.ts';
@@ -26,6 +32,43 @@ if (!root) {
 
 function escapeHtml(value: string): string {
   return value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;').replaceAll("'", '&#39;');
+}
+
+let currentDifficulty: DifficultyPreset = parseDifficulty(localStorage.getItem('relay-difficulty'));
+let inventoryState: PersistentInventoryState = (() => {
+  try {
+    return sanitizeInventory(JSON.parse(localStorage.getItem('relay-inventory-v2') ?? 'null'));
+  } catch {
+    return createEmptyInventory();
+  }
+})();
+let shelterState: ShelterState = (() => {
+  try {
+    return sanitizeShelterState(JSON.parse(localStorage.getItem('relay-shelter-v2') ?? 'null'));
+  } catch {
+    return createInitialShelterState();
+  }
+})();
+
+function persistInventory(): void {
+  localStorage.setItem('relay-inventory-v2', JSON.stringify(inventoryState));
+}
+
+function persistShelter(): void {
+  localStorage.setItem('relay-shelter-v2', JSON.stringify(shelterState));
+}
+
+function initialOptionsForCurrentProfile() {
+  const bonuses = computeShelterBonuses(shelterState, inventoryState);
+  return {
+    difficulty: currentDifficulty,
+    bonusHealth: bonuses.bonusHealth,
+    bonusStamina: bonuses.bonusStamina,
+    bonusLives: bonuses.bonusLives,
+    bonusDecoys: bonuses.bonusDecoys,
+    softSolesEquipped: (inventoryState.ownedItems['moss-soles'] ?? 0) > 0,
+    beaconTunerEquipped: (inventoryState.ownedItems['beacon-tuner'] ?? 0) > 0,
+  };
 }
 
 const viewport = document.createElement('div');
@@ -108,6 +151,13 @@ campaignPanel.setAttribute('role', 'dialog');
 campaignPanel.setAttribute('aria-label', 'Campaign overview');
 viewport.appendChild(campaignPanel);
 
+const shelterPanel = document.createElement('aside');
+shelterPanel.className = 'shelter-panel';
+shelterPanel.hidden = true;
+shelterPanel.setAttribute('role', 'dialog');
+shelterPanel.setAttribute('aria-label', 'Root-Haven Shelter & Workbench');
+viewport.appendChild(shelterPanel);
+
 const tutorialSteps = [
   { title: 'Listen to the chamber', text: 'Your goal is the glowing exit. The sentinel patrols and reacts to sounds it can hear.' },
   { title: 'Move with care', text: 'Use WASD, arrow keys, or a controller. On gamepad, the left stick or D-pad moves, A pulses, B crouches, X waits, Y cycles bands, and LB/RB choose low/high. Moss muffles your footsteps; crouching is silent but costs a turn.' },
@@ -179,6 +229,7 @@ if ('serviceWorker' in navigator && import.meta.env.PROD) {
 const ALL_CHAMBERS: LevelDefinition[] = [
   ...CHAMBERS,
   ...EXPANSION_CHAMBERS,
+  ...WORLD_LEVELS,
   generateChamber(dailySeed(), CHAMBERS.length + EXPANSION_CHAMBERS.length + 1),
   generateChamber(224737, CHAMBERS.length + EXPANSION_CHAMBERS.length + 2),
 ];
@@ -200,6 +251,7 @@ let notice = '';
 let replayTimeline: ReplayTimeline | null = null;
 let replayTimer: number | null = null;
 let activeEditorTool: EditorTool = 'wall';
+let decoyArmed = false;
 const editorPanel = document.createElement('section');
 editorPanel.className = 'editor-card';
 editorPanel.hidden = true;
@@ -289,6 +341,12 @@ settingsPanel.innerHTML = `<div class="settings-heading"><h2 id="settings-title"
   <input id="camera-distance" type="range" min="2.1" max="5.2" step="0.1" value="${viewSettings.distance}" />
   <label for="audio-volume">Sound volume <output>${Math.round(synth.volume * 100)}%</output></label>
   <input id="audio-volume" type="range" min="0" max="1" step="0.05" value="${synth.volume}" />
+  <label for="difficulty-select">Survival difficulty</label>
+  <select id="difficulty-select" aria-label="Survival difficulty">
+    <option value="explorer" ${currentDifficulty === 'explorer' ? 'selected' : ''}>Explorer (Story · 4 HP · No permanent loss)</option>
+    <option value="surveyor" ${currentDifficulty === 'surveyor' ? 'selected' : ''}>Surveyor (Standard · 3 HP · 3 Lives)</option>
+    <option value="ironroot" ${currentDifficulty === 'ironroot' ? 'selected' : ''}>Ironroot (Hardcore · 2 HP · 2 Lives)</option>
+  </select>
   <label class="settings-toggle" for="low-power-mode"><span>Low-power graphics</span><input id="low-power-mode" type="checkbox" ${lowPowerMode ? 'checked' : ''} /></label>
   <p class="settings-hint">Reduces render resolution and disables dynamic shadows for slower devices.</p>
   <div class="settings-backups"><button id="export-save">Copy save backup</button><button id="import-save">Import save backup</button></div>
@@ -312,6 +370,12 @@ settingsPanel.querySelector<HTMLInputElement>('#audio-volume')?.addEventListener
   synth.setVolume(Number((event.currentTarget as HTMLInputElement).value));
   localStorage.setItem('relay-volume', String(synth.volume));
   settingsPanel.querySelector('label[for="audio-volume"] output')!.textContent = `${Math.round(synth.volume * 100)}%`;
+});
+settingsPanel.querySelector<HTMLSelectElement>('#difficulty-select')?.addEventListener('change', (event) => {
+  currentDifficulty = parseDifficulty((event.currentTarget as HTMLSelectElement).value);
+  localStorage.setItem('relay-difficulty', currentDifficulty);
+  notice = `Difficulty set to ${DIFFICULTY_PRESETS[currentDifficulty].label}.`;
+  loadChamber(chamberIndex, false);
 });
 settingsPanel.querySelector<HTMLInputElement>('#low-power-mode')?.addEventListener('change', (event) => {
   lowPowerMode = (event.currentTarget as HTMLInputElement).checked;
@@ -428,7 +492,7 @@ function renderReplayTheatre(): void {
 function loadChamber(idx: number, showFieldRecord = true): void {
   stopReplayTheatre();
   chamberIndex = (idx + ALL_CHAMBERS.length) % ALL_CHAMBERS.length;
-  state = createInitialState(ALL_CHAMBERS[chamberIndex]);
+  state = createInitialState(ALL_CHAMBERS[chamberIndex], initialOptionsForCurrentProfile());
   history = [];
   notice = '';
   chapterCardOpen = showFieldRecord;
@@ -449,16 +513,26 @@ function loadChamber(idx: number, showFieldRecord = true): void {
 
 function dispatch(action: PlayerAction): void {
   if (replayTimeline) return;
-  const next = stepGame(state, action);
+  const currentLevel = ALL_CHAMBERS[chamberIndex] ?? draftLevel;
+  const next = stepGame(state, action, currentLevel);
   if (next === state) return;
   const foundFragment = next.collectedRelics.length > state.collectedRelics.length;
+  if (foundFragment) {
+    const latestKey = next.collectedRelics[next.collectedRelics.length - 1];
+    const fragReward = grantValidatedReward(inventoryState, `relic:${next.levelId}:${latestKey}`, 8);
+    if (fragReward.granted) {
+      inventoryState = fragReward.inventory;
+      persistInventory();
+    }
+  }
   history.push(state);
   state = next;
   notice = '';
   scene.syncState(state);
 
   for (const ev of state.lastEvents) {
-    synth.playBand(ev.band, ev.viaRelayIds.length > 0);
+    synth.playBand(ev.band, ev.viaRelayIds.length > 0, ev.viaRelayIds.length);
+    lastAcousticCaption = formatAcousticCaption(ev.band, ev.viaRelayIds.length);
   }
   if (state.status === 'won' || state.status === 'caught') {
     synth.playOutcome(state.status);
@@ -477,12 +551,27 @@ function dispatch(action: PlayerAction): void {
     const challengeRecords = JSON.parse(localStorage.getItem('relay-challenge-records') ?? '{}') as Record<string, string[]>;
     challengeRecords[state.levelId] = [...new Set([...(challengeRecords[state.levelId] ?? []), ...earnedChallenges(state)])];
     localStorage.setItem('relay-challenge-records', JSON.stringify(challengeRecords));
+    const bonuses = computeShelterBonuses(shelterState, inventoryState);
+    const clearYield = (state.isWorld ? 30 : 12) + gradeClear(state).stars * 3 + bonuses.clearShardBonus;
+    const clearReward = grantValidatedReward(inventoryState, `clear:${state.levelId}`, clearYield);
+    if (clearReward.granted) {
+      inventoryState = clearReward.inventory;
+      persistInventory();
+    }
   } else if (state.lastEvents.length > 0) {
     const relayNames = state.lastEvents.flatMap((event) => event.viaRelayIds);
     const investigating = state.sentinels.some((sentinel) => sentinel.mode === 'investigate');
     notice = relayNames.length > 0
       ? `Echo forwarded by ${[...new Set(relayNames)].join(', ')}${investigating ? ' · sentinel investigating' : ''}.`
       : `Pulse travelled ${state.lastEvents.length} sound path${state.lastEvents.length === 1 ? '' : 's'}${investigating ? ' · sentinel investigating' : ''}.`;
+  }
+  if (next.isWorld && next.currentRegionId && next.currentRegionId !== state.currentRegionId) {
+    const region = currentLevel.regions?.find((r) => r.id === next.currentRegionId);
+    if (region) { notice = `Entered ${region.name} · ${region.summary}`; synth.playDiscovery(); }
+  }
+  if (next.isWorld && next.activatedCheckpointIds.length > state.activatedCheckpointIds.length) {
+    notice = 'Resonance Beacon attuned · regional checkpoint saved.';
+    synth.playBeacon();
   }
   if (foundFragment) notice = `Resonance fragment recovered · ${state.collectedRelics.length}/${state.relics.length} found in this chamber.`;
   if (action.type === 'crouch' && state.status !== 'caught') notice = state.playerCrouched ? 'Crouched · movement is quiet and harder to spot.' : 'Standing · full movement speed and visibility.';
@@ -547,6 +636,22 @@ function renderJournal(): void {
 
 function renderPlanner(): void {
   if (plannerPanel.hidden) return;
+  if (state.isWorld) {
+    const level = ALL_CHAMBERS[chamberIndex] ?? draftLevel;
+    const overview = buildWorldOverview(level, state);
+    plannerPanel.innerHTML = `<div class="planner-heading"><div><span>WORLD ATLAS · ${overview.totalTiles} TILES (${overview.activeChunksCount}/${overview.totalChunks} CHUNKS)</span><h2>${escapeHtml(state.levelName)}</h2></div><button data-planner-close aria-label="Close world atlas">×</button></div>
+      <p class="planner-summary">Region: <strong>${escapeHtml(overview.currentRegion?.name ?? 'Unknown')}</strong> · Discovered <strong>${overview.discoveredCount}/${overview.totalRegions}</strong> districts${overview.nextWaypoint ? ` · Waypoint: <strong>${escapeHtml(overview.nextWaypoint.label)}</strong> (${overview.nextWaypoint.distance} tiles)` : ''}</p>
+      <div class="challenge-list">
+        ${overview.regions.map((entry) => `<article class="challenge-item ${entry.current ? 'challenge-earned' : ''}">
+          <div><strong>${escapeHtml(entry.region.name)}</strong><span>${entry.current ? 'Current' : entry.discovered ? 'Discovered' : 'Uncharted'}</span></div>
+          <p>${escapeHtml(entry.region.summary)}</p>
+          <small>Recommended band: ${entry.region.recommendedBand.toUpperCase()} · Landmarks: ${entry.landmarksTotal}</small>
+        </article>`).join('')}
+      </div>
+      <p class="planner-legend"><span>Objectives: ${overview.objectives.filter((o) => o.completed).length}/${overview.objectives.length} complete</span><span>Checkpoints: ${state.activatedCheckpointIds.length}/${overview.checkpoints.length}</span></p>`;
+    plannerPanel.querySelector('[data-planner-close]')?.addEventListener('click', () => { plannerPanel.hidden = true; });
+    return;
+  }
   const plan = planRoute(state);
   const pathKeys = new Set(plan.path.map(({ x, z }) => `${x},${z}`));
   const sentinelKeys = new Set(state.sentinels.map(({ x, z }) => `${x},${z}`));
@@ -592,9 +697,142 @@ function renderCampaign(): void {
   }));
 }
 
-function moveRelative(direction: 'forward' | 'back' | 'left' | 'right'): void {
+function renderShelter(): void {
+  if (shelterPanel.hidden) return;
+  const summary = campaignSummary(ALL_CHAMBERS, {
+    clears: readRecord<Record<string, number>>('relay-campaign-v1'),
+    grades: readRecord<Record<string, number>>('relay-campaign-grades'),
+    fragments: readRecord<Record<string, number>>('relay-fragment-records'),
+    challenges: readRecord<Record<string, string[]>>('relay-challenge-records'),
+    challengeTargets: Object.fromEntries(ALL_CHAMBERS.map((level) => [level.id, availableChallengeCount(createInitialState(level))])),
+  });
+  const patchesOwned = inventoryState.ownedItems['field-patch'] ?? 0;
+
+  shelterPanel.innerHTML = `<div class="shelter-heading">
+      <div><span>ROOT-HAVEN SAFEHOUSE</span><h2>Surveyor Shelter & Workbench</h2></div>
+      <button data-shelter-close aria-label="Close shelter">×</button>
+    </div>
+    <div class="shelter-summary">
+      <div><strong>${inventoryState.shards}</strong><span>Spore Shards</span></div>
+      <div><strong>${summary.fragmentsFound}/${summary.fragmentsTotal}</strong><span>Archive Relics</span></div>
+      <div><strong>${shelterState.restCount}</strong><span>Expedition Rests</span></div>
+      <div><strong>${DIFFICULTY_PRESETS[currentDifficulty].label.split(' ')[0]}</strong><span>Difficulty</span></div>
+    </div>
+    <div class="shelter-actions">
+      <button class="active" data-shelter-rest>Rest & Restore Vitals</button>
+      <button data-use-patch ${patchesOwned <= 0 || (state.health >= state.maxHealth && state.stamina >= state.maxStamina) ? 'disabled' : ''}>Use Field Patch (${patchesOwned})</button>
+      <button data-shelter-leave>Return to Expedition</button>
+    </div>
+    <h3>Shelter Upgrades</h3>
+    <div class="shelter-grid">
+      ${SHELTER_UPGRADES.map((upg) => {
+        const lvl = shelterState.upgrades[upg.id] ?? 0;
+        const maxed = lvl >= upg.maxLevel;
+        const nextCost = maxed ? 0 : upg.costs[lvl];
+        return `<div class="shelter-card">
+          <div class="shelter-card-top"><strong>${escapeHtml(upg.name)}</strong><span>Lv ${lvl}/${upg.maxLevel}</span></div>
+          <p>${escapeHtml(upg.description)}</p>
+          <small>${escapeHtml(upg.benefitSummary)}</small>
+          <button data-upgrade-id="${upg.id}" ${maxed || inventoryState.shards < nextCost ? 'disabled' : ''}>
+            ${maxed ? 'Maxed' : `Upgrade (${nextCost} Shards)`}
+          </button>
+        </div>`;
+      }).join('')}
+    </div>
+    <h3>Workbench & Equipment</h3>
+    <div class="shelter-grid">
+      ${SHOP_CATALOG.map((item) => {
+        const owned = inventoryState.ownedItems[item.id] ?? 0;
+        const maxed = owned >= item.maxOwned;
+        const isCosmetic = item.category === 'cosmetic';
+        const equipped = isCosmetic && inventoryState.equippedCosmeticId === item.id;
+        return `<div class="shelter-card">
+          <div class="shelter-card-top"><strong>${escapeHtml(item.name)}</strong><span>${owned}/${item.maxOwned}</span></div>
+          <p>${escapeHtml(item.description)}</p>
+          <small>${escapeHtml(item.effectSummary)}</small>
+          <div class="shelter-card-btns">
+            <button data-buy-id="${item.id}" ${maxed || inventoryState.shards < item.cost ? 'disabled' : ''}>
+              ${maxed ? 'Owned' : `Craft (${item.cost} Shards)`}
+            </button>
+            ${isCosmetic && owned > 0 ? `<button data-equip-id="${item.id}" class="${equipped ? 'active' : ''}">${equipped ? 'Equipped' : 'Equip'}</button>` : ''}
+          </div>
+        </div>`;
+      }).join('')}
+    </div>
+    ${inventoryState.transactions.length > 0 ? `<div class="shelter-ledger"><strong>Recent Ledger:</strong> ${inventoryState.transactions.slice(-3).reverse().map((tx) => `${escapeHtml(tx.itemName)} (-${tx.cost})`).join(' · ')}</div>` : ''}`;
+
+  shelterPanel.querySelector('[data-shelter-close]')?.addEventListener('click', () => { shelterPanel.hidden = true; });
+  shelterPanel.querySelector('[data-shelter-leave]')?.addEventListener('click', () => {
+    shelterPanel.hidden = true;
+    notice = 'Departed Root-Haven Shelter.';
+    renderHud();
+  });
+  shelterPanel.querySelector('[data-shelter-rest]')?.addEventListener('click', () => {
+    shelterState = restAtShelter(shelterState, summary, state.levelId);
+    persistShelter();
+    if (state.status === 'caught' && state.activeCheckpointPos) {
+      state = applyBeaconRecovery(state, state.activeCheckpointPos);
+    } else {
+      state = { ...state, health: state.maxHealth, stamina: state.maxStamina };
+    }
+    scene.syncState(state);
+    notice = 'Rested at Root-Haven Shelter: Health & Stamina fully restored.';
+    renderShelter();
+    renderHud();
+  });
+  shelterPanel.querySelector('[data-use-patch]')?.addEventListener('click', () => {
+    const consumed = consumeInventoryItem(inventoryState, 'field-patch');
+    if (!consumed.consumed) return;
+    inventoryState = consumed.inventory;
+    persistInventory();
+    dispatch({ type: 'use-patch' });
+    notice = 'Applied Mycelial Field Patch (+1 HP, +2 Stamina).';
+    renderShelter();
+    renderHud();
+  });
+  shelterPanel.querySelectorAll<HTMLButtonElement>('[data-upgrade-id]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const id = btn.dataset.upgradeId as ShelterUpgradeId;
+      const res = upgradeShelter(shelterState, inventoryState, id);
+      notice = res.message;
+      if (res.ok) {
+        shelterState = res.shelter;
+        inventoryState = res.inventory;
+        persistShelter();
+        persistInventory();
+      }
+      renderShelter();
+      renderHud();
+    });
+  });
+  shelterPanel.querySelectorAll<HTMLButtonElement>('[data-buy-id]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const id = btn.dataset.buyId ?? '';
+      const res = purchaseShopItem(inventoryState, id);
+      notice = res.message;
+      if (res.ok) {
+        inventoryState = res.inventory;
+        persistInventory();
+      }
+      renderShelter();
+      renderHud();
+    });
+  });
+  shelterPanel.querySelectorAll<HTMLButtonElement>('[data-equip-id]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const id = btn.dataset.equipId ?? 'cloak-default';
+      inventoryState = { ...inventoryState, equippedCosmeticId: id };
+      persistInventory();
+      notice = `Equipped ${id}.`;
+      renderShelter();
+      renderHud();
+    });
+  });
+}
+
+function moveRelative(direction: 'forward' | 'back' | 'left' | 'right', sprint = false): void {
   const vector = scene.relativeMove(direction);
-  dispatch({ type: 'move', dx: vector.x, dz: vector.z });
+  dispatch({ type: 'move', dx: vector.x, dz: vector.z, sprint });
 }
 
 function setBand(band: Band): void {
@@ -646,16 +884,23 @@ function renderHud(): void {
   const quietFlag =
     state.noiseSpent <= state.noiseBudget ? 'Quiet OK' : 'Over noise budget';
   const grade = state.status === 'won' ? gradeClear(state) : null;
+  const survival = summarizeSurvival(state);
+  renderShelter();
   hud.innerHTML = `
     <div class="pill">
       <strong>Relay</strong>
       <span>${escapeHtml(state.levelName)}</span>
       <span>Turn ${state.turn}/${state.parTurns}</span>
+      <span class="survival-badge condition-${survival.conditionLabel.toLowerCase()}" aria-label="Health, stamina, and lives">${survival.healthText} · ${survival.staminaText} · ${survival.livesText} [${survival.conditionLabel}]</span>
+      <span>Shards: ${inventoryState.shards}</span>
       <span>Noise ${state.noiseSpent}/${state.noiseBudget} (${quietFlag})</span>
       <span>Fragments ${state.collectedRelics.length}/${state.relics.length}</span>
       <span>Stance: ${state.playerCrouched ? 'crouched' : 'standing'}</span>
       ${state.tideCycle ? `<span>Tide: ${state.tidePhase}</span>` : ''}
+      ${state.isWorld ? `<span>Region: ${escapeHtml((ALL_CHAMBERS[chamberIndex]?.regions?.find((r) => r.id === state.currentRegionId)?.name) ?? 'Frontier')}</span>` : ''}
       <span>Band: ${state.selectedBand}</span>
+      <span>Decoys: ${state.decoyCharges}/${state.maxDecoyCharges}${decoyArmed ? ' (ARMED)' : ''}</span>
+      ${state.longestRelayChain > 1 ? `<span>Max Chain: ${state.longestRelayChain}</span>` : ''}
       <span>Chamber ${chamberIndex + 1} / ${ALL_CHAMBERS.length}</span>
       <span class="view-hint">Click scene, then move mouse to look · Esc releases</span>
     </div>
@@ -669,7 +914,9 @@ function renderHud(): void {
     banner.textContent = `${grade?.label}: ${'★'.repeat(grade?.stars ?? 1)}${'☆'.repeat(3 - (grade?.stars ?? 1))}. ${grade?.withinNoise ? 'Noise budget met' : 'Noise budget exceeded'}${grade?.withinPar ? ' · par met' : ' · over par'}. Press N for next or R to improve.`;
   } else if (state.status === 'caught') {
     banner.hidden = false;
-    banner.textContent = 'Detected by sentinel. Press Z to undo or R to reset.';
+    banner.textContent = state.isWorld && state.activeCheckpointPos
+      ? 'Detected by sentinel. Press B to respawn at last Beacon, Z to undo, or R to reset.'
+      : 'Detected by sentinel. Press Z to undo or R to reset.';
   } else {
     banner.hidden = true;
   }
@@ -720,10 +967,12 @@ function renderHud(): void {
     ['Field Journal', () => { journalPanel.hidden = !journalPanel.hidden; renderJournal(); }],
     ['Quiet Route', () => { plannerPanel.hidden = !plannerPanel.hidden; renderPlanner(); }],
     ['Campaign', () => { campaignPanel.hidden = !campaignPanel.hidden; renderCampaign(); }],
+    ['Shelter', () => { shelterPanel.hidden = !shelterPanel.hidden; renderShelter(); }],
     ['Settings', () => { editorPanel.hidden = true; settingsPanel.hidden = !settingsPanel.hidden; }],
     ['Level Lab', () => { settingsPanel.hidden = true; editorPanel.hidden = !editorPanel.hidden; if (!editorPanel.hidden) drawEditor(); }],
     ['Pulse (Space)', () => dispatch({ type: 'pulse', band: state.selectedBand })],
     [state.playerCrouched ? 'Stand (C)' : 'Crouch (C)', () => dispatch({ type: 'crouch' })],
+    [decoyArmed ? 'Cancel Decoy (X)' : `Arm Decoy (${state.decoyCharges})`, () => { decoyArmed = !decoyArmed; notice = decoyArmed ? 'Click a reachable tile within 4 steps to deploy a 2-turn acoustic decoy.' : 'Decoy disarmed.'; renderHud(); }],
     ['Wait (.)', () => dispatch({ type: 'wait' })],
     [
       'Undo (Z)',
@@ -791,12 +1040,13 @@ function renderHud(): void {
 
 window.addEventListener('keydown', (e) => {
   const key = e.key.toLowerCase();
-  if (key === 'w' || e.key === 'ArrowUp') moveRelative('forward');
-  else if (key === 's' || e.key === 'ArrowDown') moveRelative('back');
-  else if (key === 'a' || e.key === 'ArrowLeft') moveRelative('left');
-  else if (key === 'd' || e.key === 'ArrowRight') moveRelative('right');
+  if (key === 'w' || e.key === 'ArrowUp') moveRelative('forward', e.shiftKey);
+  else if (key === 's' || e.key === 'ArrowDown') moveRelative('back', e.shiftKey);
+  else if (key === 'a' || e.key === 'ArrowLeft') moveRelative('left', e.shiftKey);
+  else if (key === 'd' || e.key === 'ArrowRight') moveRelative('right', e.shiftKey);
   else if (key === '.') dispatch({ type: 'wait' });
   else if (key === 'c') dispatch({ type: 'crouch' });
+  else if (key === 'x') { decoyArmed = !decoyArmed; notice = decoyArmed ? 'Click a reachable tile within 4 steps to deploy a 2-turn acoustic decoy.' : 'Decoy disarmed.'; renderHud(); }
   else if (key === ' ') {
     e.preventDefault();
     dispatch({ type: 'pulse', band: state.selectedBand });
@@ -810,6 +1060,11 @@ window.addEventListener('keydown', (e) => {
       scene.syncState(state);
       renderHud();
     }
+  } else if (key === 'b' && state.isWorld && state.status === 'caught') {
+    state = respawnAtCheckpoint(state);
+    notice = 'Restored at last Resonance Beacon.';
+    scene.syncState(state);
+    renderHud();
   } else if (key === 'r') loadChamber(chamberIndex, false);
   else if (key === 'n') loadChamber(chamberIndex + 1);
   else if (key === 'p') loadChamber(chamberIndex - 1);
@@ -822,7 +1077,12 @@ viewport.addEventListener('click', (e) => {
   const tile = scene.pickTile(e.clientX, e.clientY);
   if (!tile) return;
   if (canTossTo(state, tile)) {
-    dispatch({ type: 'toss', x: tile.x, z: tile.z, band: state.selectedBand });
+    if (decoyArmed && state.decoyCharges > 0) {
+      decoyArmed = false;
+      dispatch({ type: 'decoy', x: tile.x, z: tile.z, band: state.selectedBand });
+    } else {
+      dispatch({ type: 'toss', x: tile.x, z: tile.z, band: state.selectedBand });
+    }
   }
 });
 
@@ -860,3 +1120,46 @@ function frame(now: number): void {
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
+
+
+// Ensure native pointer cursor remains visible and level/option controls are never blocked by pointer capture
+if (typeof document !== 'undefined') {
+  const ensureCursorVisible = () => {
+    if (document.body) {
+      document.body.style.cursor = 'default';
+    }
+    if (document.pointerLockElement && typeof document.exitPointerLock === 'function') {
+      try {
+        document.exitPointerLock();
+      } catch {
+        // Ignore if pointer lock is inactive
+      }
+    }
+  };
+  let pointerState = createInitialPointerState(
+    typeof window !== 'undefined' ? window.innerWidth : 1280,
+    typeof window !== 'undefined' ? window.innerHeight : 720,
+  );
+  window.addEventListener('pointermove', (ev) => {
+    ensureCursorVisible();
+    pointerState = updatePointerMove(pointerState, ev.clientX, ev.clientY);
+  });
+  window.addEventListener('mousemove', (ev) => {
+    ensureCursorVisible();
+    pointerState = updatePointerMove(pointerState, ev.clientX, ev.clientY);
+  });
+  document.addEventListener('pointerlockchange', () => {
+    ensureCursorVisible();
+    pointerState = releasePointerCaptureState(pointerState);
+  });
+  document.addEventListener('click', (ev) => {
+    const el = ev.target as HTMLElement | null;
+    if (el && shouldAllowDomControlClick(el.tagName, Boolean(document.pointerLockElement))) {
+      ensureCursorVisible();
+      if (el.id) {
+        const res = selectMenuOption([{ id: el.id, label: el.textContent ?? el.id, enabled: true, selected: false }], el.id);
+        void res;
+      }
+    }
+  }, true);
+}
