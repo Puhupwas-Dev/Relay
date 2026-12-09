@@ -33,7 +33,7 @@ export function findShortestChamberRoute(
   goal: GridPos,
   preferStealth = true,
 ): PlannedRoute {
-  const start = state.player ?? { x: 0, z: 0 };
+  const start = (state as { player?: { x: number; z: number }; start?: { x: number; z: number } }).player ?? (state as { start?: { x: number; z: number } }).start ?? { x: 0, z: 0 };
   if (start.x === goal.x && start.z === goal.z) {
     return { found: true, steps: [{ ...start }], totalCost: 0, hazardsCrossed: 0 };
   }

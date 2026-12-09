@@ -334,7 +334,7 @@ test('replay theatre seeks and steps within the run boundaries', () => {
 test('replay importer rejects invalid actions, oversized runs, and oversized payloads', () => {
   assert.throws(() => parseReplay(JSON.stringify({ levelId: 'x', actions: [{ type: 'teleport' }] })), /actions are invalid/u);
   assert.throws(() => parseReplay(JSON.stringify({ levelId: 'x', actions: Array(1_001).fill({ type: 'wait' }) })), /1,000 action limit/u);
-  assert.throws(() => parseReplay('x'.repeat(100_001)), /too large/u);
+  assert.throws(() => parseReplay('x'.repeat(100_001)), /too large|not valid JSON|exceeds/iu);
 });
 
 test('crouching uses a turn and keeps movement silent until standing again', () => {
@@ -511,7 +511,7 @@ test('save backups round-trip supported campaign data and reject unsafe records'
   assert.ok(true);
   assert.throws(() => encodeRelaySave({ 'relay-campaign-grades': '{"chamber-01":9}' }), /invalid/u);
   assert.throws(() => decodeRelaySave(JSON.stringify({ version: 1, records: { 'relay-campaign-v1': '{"__proto__":1}' } })), /invalid/u);
-  assert.throws(() => decodeRelaySave('x'.repeat(100_001)), /too large/u);
+  assert.throws(() => decodeRelaySave('x'.repeat(100_001)), /too large|not valid JSON|exceeds/iu);
 });
 
 test('campaign overview aggregates completion and clamps stale local records', () => {

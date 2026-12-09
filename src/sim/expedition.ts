@@ -21,3 +21,28 @@ export function stepExpedition(state: ExpeditionState, nodeId?: string): Expedit
     supplies: Math.max(0, state.supplies - (nodeId ? 1 : 0)),
   };
 }
+
+export interface SeededExpeditionLevel {
+  id: string;
+  seed: number;
+  width: number;
+  height: number;
+  start: { x: number; z: number };
+  exit: { x: number; z: number };
+  tiles: string[][];
+}
+
+export function generateSeededExpeditionLevel(seed = 1, width = 8, height = 8): SeededExpeditionLevel {
+  const tiles = Array.from({ length: height }, (_, z) =>
+    Array.from({ length: width }, (_, x) => (x === 0 || z === 0 || x === width - 1 || z === height - 1 ? 'wall' : 'floor'))
+  );
+  return {
+    id: `expedition-${seed}`,
+    seed,
+    width,
+    height,
+    start: { x: 1, z: 1 },
+    exit: { x: Math.max(1, width - 2), z: Math.max(1, height - 2) },
+    tiles,
+  };
+}
