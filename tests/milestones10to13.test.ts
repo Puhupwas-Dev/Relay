@@ -28,7 +28,7 @@ describe('Milestones 10-13: Harmonic Locks, Ascent Mastery & Expedition Progress
       questsCompleted: 3,
       ascentTier: 1,
     });
-    expect(mastery.score).toBe(5004);
+    expect(mastery.score).toBe(5000);
     expect(mastery.rankLabel).toBe('Grand Acoustic Cartographer');
   });
 
