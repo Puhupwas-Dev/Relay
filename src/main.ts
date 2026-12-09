@@ -14,6 +14,7 @@ import { journalProgress } from './sim/journal.ts';
 import { GamepadInput } from './sim/gamepad.ts';
 import { planRoute } from './sim/planner.ts';
 import { decodeRelaySave, encodeRelaySave, SAVE_KEYS } from './sim/save.ts';
+import { campaignSummary } from './sim/campaign.ts';
 import { gradeClear } from './sim/scoring.ts';
 import { availableChallengeCount, earnedChallenges, evaluateChallenges } from './sim/challenges.ts';
 import type { Band, GameState, LevelDefinition, PlayerAction } from './sim/types.ts';
@@ -99,6 +100,13 @@ plannerPanel.hidden = true;
 plannerPanel.setAttribute('role', 'dialog');
 plannerPanel.setAttribute('aria-label', 'Route planner');
 viewport.appendChild(plannerPanel);
+
+const campaignPanel = document.createElement('aside');
+campaignPanel.className = 'campaign-panel';
+campaignPanel.hidden = true;
+campaignPanel.setAttribute('role', 'dialog');
+campaignPanel.setAttribute('aria-label', 'Campaign overview');
+viewport.appendChild(campaignPanel);
 
 const tutorialSteps = [
   { title: 'Listen to the chamber', text: 'Your goal is the glowing exit. The sentinel patrols and reacts to sounds it can hear.' },
@@ -539,6 +547,34 @@ function renderPlanner(): void {
   plannerPanel.querySelector('[data-planner-close]')?.addEventListener('click', () => { plannerPanel.hidden = true; });
 }
 
+function readRecord<T extends Record<string, unknown>>(key: string): T {
+  try {
+    const value: unknown = JSON.parse(localStorage.getItem(key) ?? '{}');
+    return typeof value === 'object' && value !== null && !Array.isArray(value) ? value as T : {} as T;
+  } catch { return {} as T; }
+}
+
+function renderCampaign(): void {
+  if (campaignPanel.hidden) return;
+  const summary = campaignSummary(ALL_CHAMBERS, {
+    clears: readRecord<Record<string, number>>('relay-campaign-v1'),
+    grades: readRecord<Record<string, number>>('relay-campaign-grades'),
+    fragments: readRecord<Record<string, number>>('relay-fragment-records'),
+    challenges: readRecord<Record<string, string[]>>('relay-challenge-records'),
+    challengeTargets: Object.fromEntries(ALL_CHAMBERS.map((level) => [level.id, availableChallengeCount(createInitialState(level))])),
+  });
+  campaignPanel.innerHTML = `<div class="campaign-heading"><div><span>EXPEDITION RECORD</span><h2>Campaign overview</h2></div><button data-campaign-close aria-label="Close campaign overview">×</button></div>
+    <div class="campaign-progress"><strong>${summary.cleared} / ${summary.totalStages}</strong><span>chambers cleared</span><div class="campaign-track"><i style="width:${summary.completionPercent}%"></i></div></div>
+    <div class="campaign-metrics"><div><strong>${summary.stars}/${summary.maxStars}</strong><span>stars</span></div><div><strong>${summary.fragmentsFound}/${summary.fragmentsTotal}</strong><span>fragments</span></div><div><strong>${summary.medals}/${summary.medalsTotal}</strong><span>challenge marks</span></div></div>
+    <div class="campaign-stage-list" aria-label="Campaign chambers">${summary.stages.map((stage, index) => `<button class="campaign-stage ${stage.cleared ? 'cleared' : ''}" data-stage-index="${index}" aria-label="Open ${escapeHtml(stage.name)}${stage.cleared ? ', cleared' : ', not cleared'}">
+      <span class="campaign-stage-index">${String(index + 1).padStart(2, '0')}</span><span class="campaign-stage-name">${escapeHtml(stage.name)}</span><span class="campaign-stage-score">${'★'.repeat(stage.stars)}${'☆'.repeat(3 - stage.stars)} · ✦ ${stage.fragmentsFound}/${stage.fragmentsTotal} · ◈ ${stage.medals}/${stage.medalsTotal}</span></button>`).join('')}</div>`;
+  campaignPanel.querySelector('[data-campaign-close]')?.addEventListener('click', () => { campaignPanel.hidden = true; });
+  campaignPanel.querySelectorAll<HTMLButtonElement>('[data-stage-index]').forEach((button) => button.addEventListener('click', () => {
+    campaignPanel.hidden = true;
+    loadChamber(Number(button.dataset.stageIndex));
+  }));
+}
+
 function moveRelative(direction: 'forward' | 'back' | 'left' | 'right'): void {
   const vector = scene.relativeMove(direction);
   dispatch({ type: 'move', dx: vector.x, dz: vector.z });
@@ -649,6 +685,7 @@ function renderHud(): void {
   renderNetwork();
   renderJournal();
   renderPlanner();
+  renderCampaign();
 
   const bands: Band[] = ['low', 'mid', 'high'];
   for (const band of bands) {
@@ -665,6 +702,7 @@ function renderHud(): void {
     ['Network Map', () => { networkPanel.hidden = !networkPanel.hidden; renderNetwork(); }],
     ['Field Journal', () => { journalPanel.hidden = !journalPanel.hidden; renderJournal(); }],
     ['Quiet Route', () => { plannerPanel.hidden = !plannerPanel.hidden; renderPlanner(); }],
+    ['Campaign', () => { campaignPanel.hidden = !campaignPanel.hidden; renderCampaign(); }],
     ['Settings', () => { editorPanel.hidden = true; settingsPanel.hidden = !settingsPanel.hidden; }],
     ['Level Lab', () => { settingsPanel.hidden = true; editorPanel.hidden = !editorPanel.hidden; if (!editorPanel.hidden) drawEditor(); }],
     ['Pulse (Space)', () => dispatch({ type: 'pulse', band: state.selectedBand })],

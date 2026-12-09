@@ -13,6 +13,7 @@ import { FIELD_NOTES, journalProgress } from '../src/sim/journal.ts';
 import { GamepadInput, type GamepadSnapshot } from '../src/sim/gamepad.ts';
 import { planRoute } from '../src/sim/planner.ts';
 import { decodeRelaySave, encodeRelaySave } from '../src/sim/save.ts';
+import { campaignSummary } from '../src/sim/campaign.ts';
 import { createDraftLevel, decodePuzzleFragment, editDraftCell, encodePuzzleFragment, validateDraftLevel } from '../src/levels/editor.ts';
 
 test('crystal amplifies and moss dampens effective range', () => {
@@ -507,4 +508,23 @@ test('save backups round-trip supported campaign data and reject unsafe records'
   assert.throws(() => encodeRelaySave({ 'relay-campaign-grades': '{"chamber-01":9}' }), /invalid/u);
   assert.throws(() => decodeRelaySave(JSON.stringify({ version: 1, records: { 'relay-campaign-v1': '{"__proto__":1}' } })), /invalid/u);
   assert.throws(() => decodeRelaySave('x'.repeat(100_001)), /too large/u);
+});
+
+test('campaign overview aggregates completion and clamps stale local records', () => {
+  const level = CHAMBERS[0];
+  const summary = campaignSummary([level, CHAMBERS[1]], {
+    clears: { [level.id]: 12 },
+    grades: { [level.id]: 9 },
+    fragments: { [level.id]: 20 },
+    challenges: { [level.id]: ['quiet-route', 'quiet-route', 'on-par'] },
+    challengeTargets: { [level.id]: 2, [CHAMBERS[1].id]: 2 },
+  });
+  assert.equal(summary.totalStages, 2);
+  assert.equal(summary.cleared, 1);
+  assert.equal(summary.completionPercent, 50);
+  assert.equal(summary.stars, 3);
+  assert.equal(summary.fragmentsFound, 2);
+  assert.equal(summary.medals, 2);
+  assert.equal(summary.maxStars, 6);
+  assert.equal(campaignSummary([], { clears: {}, grades: {}, fragments: {}, challenges: {}, challengeTargets: {} }).completionPercent, 0);
 });

@@ -120,6 +120,27 @@ button.active { border-color: var(--mint); color: var(--mint); background: #1643
 .planner-cell.sentinel { background: #63352f; color: #ffc0a2; box-shadow: inset 0 0 0 1px #f6856f; }
 .planner-cell.player, .planner-cell.exit { background: #a8d88b; color: #102019; font-weight: 900; }
 .planner-legend { display: flex; flex-wrap: wrap; gap: 6px 12px; margin: 10px 0 0; color: #9eb7b5; font-size: 9px; }
+.campaign-panel { position: absolute; z-index: 6; top: 108px; right: max(16px, env(safe-area-inset-right)); display: flex; flex-direction: column; width: min(450px, calc(100vw - 32px)); max-height: calc(100vh - 190px); overflow: hidden; padding: 16px; border: 1px solid #85dca766; border-radius: 17px; background: #0b1918f5; box-shadow: 0 18px 58px #000b, 0 0 30px #70db9f18; backdrop-filter: blur(20px); animation: arrival .25s ease-out both; }
+.campaign-panel[hidden] { display: none; }
+.campaign-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.campaign-heading span { color: #a1e6b7; font: 800 9px ui-monospace, monospace; letter-spacing: .15em; }
+.campaign-heading h2 { margin: 5px 0 0; font-size: 18px; }
+.campaign-heading button { min-width: 34px; padding: 3px; font-size: 20px; }
+.campaign-progress { display: grid; grid-template-columns: auto 1fr; align-items: baseline; gap: 2px 8px; margin: 12px 0 8px; color: #a8c2b4; font-size: 10px; }
+.campaign-progress strong { color: #b6f2c5; font: 800 14px ui-monospace, monospace; }
+.campaign-track { grid-column: 1 / -1; height: 5px; margin-top: 6px; overflow: hidden; border-radius: 99px; background: #ffffff12; }
+.campaign-track i { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #58c99a, #c3f28b); box-shadow: 0 0 12px #8ff3b788; transition: width .3s ease; }
+.campaign-metrics { display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px; margin-bottom: 10px; }
+.campaign-metrics > div { display: grid; gap: 3px; padding: 8px; border: 1px solid #a2e7b51c; border-radius: 9px; background: #ffffff05; }
+.campaign-metrics strong { color: #dbefdf; font: 800 11px ui-monospace, monospace; }
+.campaign-metrics span { color: #8fa99b; font-size: 9px; }
+.campaign-stage-list { display: grid; gap: 4px; overflow: auto; padding-right: 3px; }
+.campaign-stage { display: grid; grid-template-columns: 28px 1fr; align-items: center; gap: 2px 8px; min-width: 0; padding: 7px 9px; text-align: left; }
+.campaign-stage-index { grid-row: span 2; color: #87aa96; font: 800 10px ui-monospace, monospace; }
+.campaign-stage-name { overflow: hidden; color: #d4e6d9; font-size: 10px; text-overflow: ellipsis; white-space: nowrap; }
+.campaign-stage-score { overflow: hidden; color: #90ab98; font: 9px ui-monospace, monospace; text-overflow: ellipsis; white-space: nowrap; }
+.campaign-stage.cleared { border-color: #8de3a344; background: #6bc99210; }
+.campaign-stage.cleared .campaign-stage-index { color: #aff3bf; }
 .replay-panel { position: absolute; z-index: 7; top: 50%; left: 50%; transform: translate(-50%, -50%); width: min(430px, calc(100vw - 28px)); padding: 18px; border: 1px solid #73e7d577; border-radius: 19px; background: linear-gradient(145deg, #0a2028f5, #101424f5); box-shadow: 0 24px 90px #000c, 0 0 35px #4de3c51c; backdrop-filter: blur(22px); }
 .replay-panel[hidden] { display: none; }
 .replay-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
@@ -179,6 +200,7 @@ button.active { border-color: var(--mint); color: var(--mint); background: #1643
   .network-panel { top: auto; left: 8px; right: 8px; bottom: calc(max(12px, env(safe-area-inset-bottom)) + 190px); width: auto; max-height: 55vh; padding: 12px; }
   .journal-panel { top: auto; left: 8px; right: 8px; bottom: calc(max(12px, env(safe-area-inset-bottom)) + 190px); width: auto; max-height: 55vh; padding: 12px; }
   .planner-panel { top: auto; left: 8px; right: 8px; bottom: calc(max(12px, env(safe-area-inset-bottom)) + 190px); width: auto; max-height: 55vh; padding: 12px; }
+  .campaign-panel { top: auto; left: 8px; right: 8px; bottom: calc(max(12px, env(safe-area-inset-bottom)) + 190px); width: auto; max-height: 55vh; padding: 12px; }
   .replay-panel { width: min(430px, calc(100vw - 20px)); padding: 15px; }
   .settings-card { right: 8px; bottom: calc(max(12px, env(safe-area-inset-bottom)) + 245px); }
   .editor-card { padding: 13px; }
