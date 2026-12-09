@@ -10,6 +10,7 @@ import { tideAtTurn } from '../src/sim/tides.ts';
 import { parseReplay, ReplayTimeline } from '../src/sim/replay.ts';
 import { inspectRelayNetwork } from '../src/sim/network.ts';
 import { FIELD_NOTES, journalProgress } from '../src/sim/journal.ts';
+import { GamepadInput, type GamepadSnapshot } from '../src/sim/gamepad.ts';
 import { createDraftLevel, decodePuzzleFragment, editDraftCell, encodePuzzleFragment, validateDraftLevel } from '../src/levels/editor.ts';
 
 test('crystal amplifies and moss dampens effective range', () => {
@@ -418,4 +419,30 @@ test('field journal unlocks authored notes at fragment milestones and clamps pro
   assert.equal(journalProgress(100).unlocked.length, FIELD_NOTES.length);
   assert.equal(journalProgress(Number.NaN).found, 0);
   assert.equal(journalProgress(-4).found, 0);
+});
+
+test('gamepad buttons trigger once per press while directional holds repeat at a safe pace', () => {
+  const input = new GamepadInput();
+  const snapshot = (pressed: number[], axes: number[] = [0, 0]): GamepadSnapshot => ({
+    axes,
+    buttons: Array.from({ length: 16 }, (_, index) => ({ pressed: pressed.includes(index) })),
+  });
+  assert.deepEqual(input.poll(snapshot([0, 12]), 1), [{ type: 'pulse' }]);
+  assert.deepEqual(input.poll(snapshot([0, 12]), 100), [{ type: 'move', direction: 'forward' }]);
+  assert.deepEqual(input.poll(snapshot([0, 12]), 176), []);
+  assert.deepEqual(input.poll(snapshot([]), 200), []);
+  assert.deepEqual(input.poll(snapshot([0]), 201), [{ type: 'pulse' }]);
+});
+
+test('gamepad stick respects deadzone and maps dominant axis with button edges', () => {
+  const input = new GamepadInput();
+  const makePad = (axes: number[], pressed: number[] = []): GamepadSnapshot => ({
+    axes,
+    buttons: Array.from({ length: 6 }, (_, index) => ({ pressed: pressed.includes(index) })),
+  });
+  assert.deepEqual(input.poll(makePad([0.3, 0.2]), 10), []);
+  assert.deepEqual(input.poll(makePad([-0.8, 0.2], [1, 4]), 20), [{ type: 'crouch' }]);
+  assert.deepEqual(input.poll(makePad([0.1, 0.9]), 30), [{ type: 'move', direction: 'back' }]);
+  assert.deepEqual(input.poll(makePad([0.1, 0.9], [4]), 40), [{ type: 'band', band: 'low' }]);
+  assert.deepEqual(input.poll(makePad([0.1, 0.9]), 205), [{ type: 'move', direction: 'back' }]);
 });

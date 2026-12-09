@@ -11,6 +11,7 @@ import { canTossTo, createInitialState, stepGame } from './sim/engine.ts';
 import { parseReplay, ReplayTimeline, serializeReplay } from './sim/replay.ts';
 import { inspectRelayNetwork } from './sim/network.ts';
 import { journalProgress } from './sim/journal.ts';
+import { GamepadInput } from './sim/gamepad.ts';
 import { gradeClear } from './sim/scoring.ts';
 import { availableChallengeCount, earnedChallenges, evaluateChallenges } from './sim/challenges.ts';
 import type { Band, GameState, LevelDefinition, PlayerAction } from './sim/types.ts';
@@ -92,7 +93,7 @@ viewport.appendChild(journalPanel);
 
 const tutorialSteps = [
   { title: 'Listen to the chamber', text: 'Your goal is the glowing exit. The sentinel patrols and reacts to sounds it can hear.' },
-  { title: 'Move with care', text: 'Use WASD or the arrow keys. Moss muffles your footsteps; press C to crouch for silent steps and a smaller silhouette. Switching stance costs a turn. Brittle violet plates collapse after you leave them.' },
+  { title: 'Move with care', text: 'Use WASD, arrow keys, or a controller. On gamepad, the left stick or D-pad moves, A pulses, B crouches, X waits, Y cycles bands, and LB/RB choose low/high. Moss muffles your footsteps; crouching is silent but costs a turn.' },
   { title: 'Choose an echo band', text: 'Low, mid, and high pulses travel differently. Relays only accept their marked band and may forward a new one.' },
   { title: 'Route the sound', text: 'Pulse with Space or click a reachable tile to toss an echo. Watch the rings and glowing relay links to see where it travels.' },
   { title: 'Read the sentinel', text: 'Amber means it is investigating; red means it has spotted you. Blue relay wardens follow routed echoes, violet blind listeners rely on sound, and green echo hunters detect farther away.' },
@@ -710,6 +711,26 @@ viewport.addEventListener('click', (e) => {
 
 window.addEventListener('resize', () => scene.resize());
 
+const gamepadInput = new GamepadInput();
+window.addEventListener('gamepadconnected', () => { notice = 'Controller connected · left stick or D-pad to move.'; renderHud(); });
+window.addEventListener('gamepaddisconnected', () => { notice = 'Controller disconnected.'; renderHud(); });
+
+function pollGamepad(now: number): void {
+  if (!navigator.getGamepads) return;
+  const pad = Array.from(navigator.getGamepads()).find((item) => item?.connected);
+  if (!pad) return;
+  for (const command of gamepadInput.poll(pad, now)) {
+    if (command.type === 'move') moveRelative(command.direction);
+    else if (command.type === 'pulse') dispatch({ type: 'pulse', band: state.selectedBand });
+    else if (command.type === 'crouch') dispatch({ type: 'crouch' });
+    else if (command.type === 'wait') dispatch({ type: 'wait' });
+    else if (command.type === 'band') {
+      if (command.band) setBand(command.band);
+      else setBand(({ low: 'mid', mid: 'high', high: 'low' } as const)[state.selectedBand]);
+    }
+  }
+}
+
 loadChamber(initialChamberIndex);
 renderTutorial();
 
@@ -717,6 +738,7 @@ let last = performance.now();
 function frame(now: number): void {
   const dt = Math.min(0.05, (now - last) / 1000);
   last = now;
+  pollGamepad(now);
   scene.render(dt);
   requestAnimationFrame(frame);
 }
