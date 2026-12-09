@@ -68,6 +68,12 @@ export function expect<T>(actual: T) {
     toBeFalsy() {
       assert.ok(!actual);
     },
+    toHaveLength(expected: number) {
+      const len = Array.isArray(actual) || typeof actual === 'string'
+        ? actual.length
+        : (actual as { length?: number } | null | undefined)?.length;
+      assert.strictEqual(len, expected);
+    },
     toBeDefined() {
       assert.notStrictEqual(actual, undefined);
     },
