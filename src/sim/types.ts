@@ -120,6 +120,11 @@ export interface LevelDefinition {
   parTurns: number;
   /** Optional per-level real-time budget; otherwise derived from level size and par. */
   timeLimitSeconds?: number;
+  /** Presentation settings for specially scaled architectural stages. */
+  architecture?: 'cavern' | 'manor';
+  playerScale?: number;
+  wallHeight?: number;
+  ceilingHeight?: number;
   noiseBudget: number;
   width: number;
   height: number;
@@ -164,6 +169,10 @@ export interface ReplayRecord {
 export interface GameState {
   levelId: string;
   levelName: string;
+  architecture: 'cavern' | 'manor';
+  playerScale: number;
+  wallHeight: number;
+  ceilingHeight: number;
   parTurns: number;
   noiseBudget: number;
   noiseSpent: number;

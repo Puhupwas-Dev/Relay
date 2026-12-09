@@ -7,6 +7,7 @@ import { AcousticSynth } from './audio/synth.ts';
 import { CHAMBERS } from './levels/chambers.ts';
 import { EXPANSION_CHAMBERS } from './levels/expansion.ts';
 import { WORLD_LEVELS } from './levels/world-01.ts';
+import { ECHO_MANOR } from './levels/manor.ts';
 import { dailySeed, generateChamber } from './levels/generator.ts';
 import { storyForChamber } from './levels/story.ts';
 import { createDraftLevel, decodePuzzleFragment, editDraftCell, encodePuzzleFragment, validateDraftLevel } from './levels/editor.ts';
@@ -249,6 +250,7 @@ const ALL_CHAMBERS: LevelDefinition[] = [
   ...CHAMBERS,
   ...EXPANSION_CHAMBERS,
   ...WORLD_LEVELS,
+  ECHO_MANOR,
   generateChamber(dailySeed(), CHAMBERS.length + EXPANSION_CHAMBERS.length + 1),
   generateChamber(224737, CHAMBERS.length + EXPANSION_CHAMBERS.length + 2),
 ];

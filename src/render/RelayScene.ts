@@ -306,7 +306,8 @@ export class RelayScene {
     this.resize();
 
     const tileGeo = new THREE.BoxGeometry(0.95, 0.22, 0.95);
-    const wallGeo = new THREE.BoxGeometry(0.96, 0.62, 0.96);
+    const wallHeight = state.wallHeight;
+    const wallGeo = new THREE.BoxGeometry(0.96, wallHeight, 0.96);
 
     const floorMat = new THREE.MeshStandardMaterial({
       color: 0x1b2934,
@@ -346,32 +347,47 @@ export class RelayScene {
       roughness: 0.4,
     });
     const wallMat = new THREE.MeshStandardMaterial({
-      color: 0x344958,
+      color: state.architecture === 'manor' ? 0x59605a : 0x344958,
       roughness: 0.62,
       metalness: 0.12,
     });
 
     const roof = new THREE.Mesh(
       new THREE.BoxGeometry(state.width + 1, 0.32, state.height + 1),
-      new THREE.MeshStandardMaterial({ color: 0x223337, roughness: 1, metalness: 0 }),
+      new THREE.MeshStandardMaterial({ color: state.architecture === 'manor' ? 0x3c3932 : 0x223337, roughness: 1, metalness: 0 }),
     );
-    roof.position.set((state.width - 1) / 2, 4.65, (state.height - 1) / 2);
+    roof.position.set((state.width - 1) / 2, state.ceilingHeight, (state.height - 1) / 2);
     roof.receiveShadow = true;
     this.boardGroup.add(roof);
+    if (state.architecture === 'manor') {
+      const stone = new THREE.MeshStandardMaterial({ color: 0x7b6a4c, roughness: 0.48, metalness: 0.14 });
+      const entryPillarGeometry = new THREE.BoxGeometry(0.42, wallHeight + 0.25, 0.5);
+      for (const x of [30, 34]) {
+        const pillar = new THREE.Mesh(entryPillarGeometry, stone);
+        pillar.position.set(x, wallHeight / 2 + 0.1, 1.1);
+        pillar.castShadow = true;
+        this.boardGroup.add(pillar);
+      }
+      const entryLintel = new THREE.Mesh(new THREE.BoxGeometry(4.6, 0.3, 0.58), stone);
+      entryLintel.position.set(32, wallHeight + 0.1, 1.1);
+      entryLintel.castShadow = true;
+      this.boardGroup.add(entryLintel);
+    }
 
     const dripGeo = new THREE.ConeGeometry(0.12, 0.52, 5);
     dripGeo.rotateX(Math.PI);
     const dripMat = new THREE.MeshStandardMaterial({ color: 0x24363a, roughness: 0.95 });
-    for (let i = 0; i < Math.floor(state.width * state.height / 7); i++) {
+    const dripCount = state.architecture === 'manor' ? 0 : Math.floor(state.width * state.height / 7);
+    for (let i = 0; i < dripCount; i++) {
       const drip = new THREE.Mesh(dripGeo, dripMat);
-      drip.position.set(Math.random() * (state.width - 1), 4.5, Math.random() * (state.height - 1));
+      drip.position.set(Math.random() * (state.width - 1), state.ceilingHeight - 0.15, Math.random() * (state.height - 1));
       this.boardGroup.add(drip);
     }
 
     const particlePositions = this.particleCloud?.geometry.getAttribute('position') as THREE.BufferAttribute | undefined;
     if (particlePositions) {
       for (let i = 0; i < particlePositions.count; i++) {
-        particlePositions.setXYZ(i, Math.random() * state.width, Math.random() * 2.25 + 0.28, Math.random() * state.height);
+        particlePositions.setXYZ(i, Math.random() * state.width, Math.random() * Math.min(state.ceilingHeight - 0.8, 2.25) + 0.28, Math.random() * state.height);
       }
       particlePositions.needsUpdate = true;
     }
@@ -418,7 +434,7 @@ export class RelayScene {
         inst.castShadow = true;
         inst.receiveShadow = true;
         positions.forEach((pos, idx) => {
-          dummy.position.set(pos.x, 0.29, pos.z);
+          dummy.position.set(pos.x, wallHeight / 2 - 0.02, pos.z);
           dummy.updateMatrix();
           inst.setMatrixAt(idx, dummy.matrix);
         });
@@ -437,7 +453,7 @@ export class RelayScene {
         if (kind === 'wall' && !doorCoords.has(`${x},${z}`)) {
           if (!this.isWorldBoard) {
             const wall = new THREE.Mesh(wallGeo, wallMat);
-            wall.position.set(x, 0.29, z);
+            wall.position.set(x, wallHeight / 2 - 0.02, z);
             wall.castShadow = true;
             wall.receiveShadow = true;
             group.add(wall);
@@ -622,6 +638,8 @@ export class RelayScene {
       this.playerLimbs.push(arm, leg);
     }
     player.position.copy(this.playerVisualPosition);
+    player.scale.set(state.playerScale, state.playerScale, state.playerScale);
+    player.userData.baseScale = state.playerScale;
     player.rotation.y = this.playerFacing;
     this.dynamicGroup.add(player);
     this.playerActor = player;
@@ -764,7 +782,7 @@ export class RelayScene {
     this.pitch = THREE.MathUtils.damp(this.pitch, this.desiredPitch, 7, dt);
     this.applyChaseView();
     if (this.playerActor) {
-      this.playerActor.scale.y = THREE.MathUtils.damp(this.playerActor.scale.y, this.playerCrouched ? 0.68 : 1, 9, dt);
+      this.playerActor.scale.y = THREE.MathUtils.damp(this.playerActor.scale.y, (this.playerCrouched ? 0.68 : 1) * Number(this.playerActor.userData.baseScale ?? 1), 9, dt);
       this.playerVisualPosition.lerp(this.playerTarget, 1 - Math.exp(-dt * 12));
       const moving = this.playerVisualPosition.distanceToSquared(this.playerTarget) > 0.002;
       const stride = moving ? 1 : 0.12;

@@ -120,6 +120,10 @@ export function createInitialState(level: LevelDefinition, options: InitialState
   const initial: GameState = {
     levelId: level.id,
     levelName: level.name,
+    architecture: level.architecture ?? 'cavern',
+    playerScale: level.playerScale ?? 1,
+    wallHeight: level.wallHeight ?? 0.62,
+    ceilingHeight: level.ceilingHeight ?? 4.65,
     parTurns: level.parTurns,
     noiseBudget: level.noiseBudget,
     noiseSpent: 0,
