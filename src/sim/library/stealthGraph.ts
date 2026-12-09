@@ -28,7 +28,7 @@ export function computeTileCoverScore(tile: TileKind, crouched: boolean): number
 export function computeSentinelThreat(pos: GridPos, sentinel: SentinelState, tile: TileKind): number {
   const dist = Math.hypot(pos.x - sentinel.x, pos.z - sentinel.z);
   if (dist > 8) return 0;
-  const modeMultiplier = sentinel.mode === 'alert' ? 1.65 : sentinel.mode === 'investigate' ? 1.25 : 0.85;
+  const modeMultiplier = (sentinel.mode ?? 'patrol') === 'alert' ? 1.65 : (sentinel.mode ?? 'patrol') === 'investigate' ? 1.25 : 0.85;
   const coverReduction = tile === 'moss' ? 0.5 : 1.0;
   const raw = ((9 - dist) / 9) * modeMultiplier * coverReduction;
   return Number(Math.max(0, Math.min(1, raw)).toFixed(3));
@@ -42,7 +42,7 @@ export function buildThreatHeatmap(state: GameState): ThreatCell[] {
       if (tile === 'void') continue;
       let maxThreat = 0;
       for (const s of state.sentinels) {
-        const t = computeSentinelThreat({ x, z }, s, tile);
+        const t = computeSentinelThreat({ x, z }, { ...s, alertLevel: (s as { alertLevel?: number }).alertLevel ?? 0 }, tile);
         if (t > maxThreat) maxThreat = t;
       }
       cells.push({
@@ -74,7 +74,7 @@ export function planSafestStealthStep(state: GameState): StealthRoutePlan {
     if (tile === 'void') continue;
     let risk = 0;
     for (const s of state.sentinels) {
-      risk += computeSentinelThreat(cand, s, tile);
+      risk += computeSentinelThreat(cand, { ...s, alertLevel: (s as { alertLevel?: number }).alertLevel ?? 0 }, tile);
     }
     risk -= computeTileCoverScore(tile, true) * 0.4;
     if (risk < bestRisk) {

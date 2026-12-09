@@ -49,7 +49,7 @@ export function validateMacroSequence(macro: MacroSequence): { valid: boolean; e
       errors.push(`Step index mismatch at position ${idx}: got ${step.stepIndex}`);
     }
     if (step.action.type === 'move') {
-      const mag = Math.abs(step.action.dx) + Math.abs(step.action.dz);
+      const mag = Math.abs((step.action.dx ?? 0)) + Math.abs((step.action.dz ?? 0));
       if (mag === 0 || mag > 2) {
         errors.push(`Invalid move magnitude at step ${idx}: ${mag}`);
       }

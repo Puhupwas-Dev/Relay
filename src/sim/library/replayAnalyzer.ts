@@ -30,7 +30,7 @@ export function analyzeReplayActions(actions: TurnAction[]): ReplayStats {
   for (const act of actions) {
     if (act.type === 'move') {
       moveCount += 1;
-      if (act.sprint) {
+      if (Boolean(act.sprint)) {
         sprintCount += 1;
         estimatedNoiseTotal += 3;
       } else {

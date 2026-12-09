@@ -1,18 +1,46 @@
-﻿export type DistrictId = 'foundry' | 'canopy' | 'relay_spire' | 'mire' | 'vault';
-export interface Vec3 { x: number; y: number; z: number; }
-export interface AcousticPulse { id: string; source: Vec3; amplitude: number; radius: number; district: DistrictId; timestamp: number; }
-export interface SaveSnapshot { version: string; district: DistrictId; playerPos: Vec3; health: number; stamina: number; credits: number; sentinelAlert: number; }
+export type Band = 'low' | 'mid' | 'high' | 'sub' | 'pulse';
+
+export type HearingLevel = 'low' | 'mid' | 'high' | string;
+
+export interface GridPoint {
+  x: number;
+  z: number;
+}
 
 export interface SentinelState {
   id: string;
   x: number;
   z: number;
   alertLevel: number;
-  patrol?: Array<{ x: number; z: number }>;
+  facing?: GridPoint;
+  mode?: string;
+  target?: GridPoint | null;
+  waitTurns?: number;
+  patrol?: GridPoint[];
+  patrolIndex?: number;
+  hearing?: HearingLevel;
+  archetype?: string;
+}
+
+export interface RelayNode {
+  id: string;
+  x: number;
+  z: number;
+  accepts: Band;
+  emits: Band;
+  links: string[];
+  active: boolean;
+  cooldown?: number;
+  overload?: number;
 }
 
 export interface TurnAction {
   type: string;
   band?: Band;
-  target?: { x: number; z: number };
+  target?: GridPoint;
+  dx?: number;
+  dz?: number;
+  sprint?: boolean;
+  x?: number;
+  z?: number;
 }

@@ -29,12 +29,12 @@ export function computeEffectiveHearingRadius(
   underTile: TileKind,
   crouched: boolean,
 ): number {
-  let radius = HEARING_BASE[sentinel.hearing] ?? 4.5;
+  let radius = HEARING_BASE[(sentinel.hearing ?? 'mid')] ?? 4.5;
   if (underTile === 'crystal') radius += 2.2;
   if (underTile === 'water') radius += 1.1;
   if (underTile === 'moss') radius -= 1.4;
   if (crouched) radius -= 1.2;
-  if (sentinel.mode === 'alert') radius += 1.5;
+  if ((sentinel.mode ?? 'patrol') === 'alert') radius += 1.5;
   return Number(Math.max(1.0, radius).toFixed(2));
 }
 
@@ -68,12 +68,12 @@ export function evaluateSentinelPerception(
   let alertLevel: AlertLevel = 'calm';
   let recommendedAction: SentinelPerceptionReport['recommendedAction'] = 'hold-patrol';
 
-  if (sentinel.mode === 'alert' || (dist <= 2.2 && !lineOfSightBlocked)) {
+  if ((sentinel.mode ?? 'patrol') === 'alert' || (dist <= 2.2 && !lineOfSightBlocked)) {
     alertLevel = 'hostile';
     recommendedAction = 'pursue-target';
-  } else if (sentinel.mode === 'investigate' || dist <= hearingThreshold) {
+  } else if ((sentinel.mode ?? 'patrol') === 'investigate' || dist <= hearingThreshold) {
     alertLevel = dist <= hearingThreshold * 0.65 ? 'vigilant' : 'curious';
-    recommendedAction = sentinel.target ? 'investigate-tile' : 'sweep-sector';
+    recommendedAction = (sentinel.target ?? null) ? 'investigate-tile' : 'sweep-sector';
   }
 
   return {
@@ -88,10 +88,10 @@ export function evaluateSentinelPerception(
 
 export function buildPatrolSchedule(sentinel: SentinelState): PatrolScheduleEntry[] {
   const bands: Band[] = ['low', 'mid', 'high'];
-  return sentinel.patrol.map((pos: { x: number; z: number }, idx: number) => ({
+  return (sentinel.patrol ?? []).map((pos: { x: number; z: number }, idx: number) => ({
     index: idx,
     pos: { x: pos.x, z: pos.z },
-    dwellTurns: sentinel.archetype === 'warden' ? 2 : 1,
+    dwellTurns: (sentinel.archetype ?? 'listener') === 'warden' ? 2 : 1,
     watchBand: bands[idx % bands.length],
   }));
 }
