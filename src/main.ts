@@ -9,6 +9,7 @@ import type { EditorTool } from './levels/editor.ts';
 import { RelayScene } from './render/RelayScene.ts';
 import { canTossTo, createInitialState, stepGame } from './sim/engine.ts';
 import { parseReplay, ReplayTimeline, serializeReplay } from './sim/replay.ts';
+import { inspectRelayNetwork } from './sim/network.ts';
 import { gradeClear } from './sim/scoring.ts';
 import { availableChallengeCount, earnedChallenges, evaluateChallenges } from './sim/challenges.ts';
 import type { Band, GameState, LevelDefinition, PlayerAction } from './sim/types.ts';
@@ -73,6 +74,13 @@ replayPanel.hidden = true;
 replayPanel.setAttribute('role', 'dialog');
 replayPanel.setAttribute('aria-label', 'Replay theatre');
 viewport.appendChild(replayPanel);
+
+const networkPanel = document.createElement('aside');
+networkPanel.className = 'network-panel';
+networkPanel.hidden = true;
+networkPanel.setAttribute('role', 'dialog');
+networkPanel.setAttribute('aria-label', 'Relay network map');
+viewport.appendChild(networkPanel);
 
 const tutorialSteps = [
   { title: 'Listen to the chamber', text: 'Your goal is the glowing exit. The sentinel patrols and reacts to sounds it can hear.' },
@@ -423,6 +431,31 @@ function renderChallenges(): void {
   challengePanel.querySelector('[data-challenge-close]')?.addEventListener('click', () => { challengePanel.hidden = true; });
 }
 
+function renderNetwork(): void {
+  if (networkPanel.hidden) return;
+  const graph = inspectRelayNetwork(state);
+  const positions = new Map(graph.nodes.map((node) => [node.id, { x: 92 + node.depth * 170, y: 54 + node.row * 96 }]));
+  const status = (node: typeof graph.nodes[number]) => node.overloaded ? 'Overloaded' : node.cooldown > 0 ? `Cooling ${node.cooldown}` : node.active ? 'Echo active' : 'Listening';
+  const warnings = [
+    graph.cycles.length ? `${graph.cycles.length} relay${graph.cycles.length === 1 ? '' : 's'} in a feedback loop` : '',
+    graph.disconnected.length ? `${graph.disconnected.length} relay${graph.disconnected.length === 1 ? '' : 's'} unreachable from a source` : '',
+  ].filter(Boolean);
+  networkPanel.innerHTML = `<div class="network-heading"><div><span>ACOUSTIC ROUTING</span><h2>Relay network</h2></div><button data-network-close aria-label="Close relay network">×</button></div>
+    <p class="network-intro">Selected input: <strong>${state.selectedBand}</strong>. Choose a relay to tune its accepted band.</p>
+    ${graph.nodes.length ? `<div class="network-canvas"><svg viewBox="0 0 ${graph.width} ${graph.height}" role="img" aria-label="Relay links for ${escapeHtml(state.levelName)}">
+      ${graph.edges.map((edge) => { const from = positions.get(edge.from)!; const to = positions.get(edge.to)!; return `<line class="network-edge ${edge.compatible ? 'compatible' : 'mismatch'} ${edge.active ? 'active' : ''}" x1="${from.x}" y1="${from.y}" x2="${to.x}" y2="${to.y}" />`; }).join('')}
+      ${graph.nodes.map((node) => { const point = positions.get(node.id)!; return `<g class="network-node ${node.selectedInput ? 'selected' : ''} ${node.overloaded ? 'overloaded' : ''}" transform="translate(${point.x - 62},${point.y - 28})" tabindex="0" role="button" data-relay-band="${node.accepts}" aria-label="${escapeHtml(node.id)} accepts ${node.accepts}, emits ${node.emits}. ${status(node)}">
+        <rect width="124" height="56" rx="11" /><text class="node-id" x="10" y="17">${escapeHtml(node.id)}</text><text x="10" y="34">${node.accepts} → ${node.emits}</text><text class="node-status" x="10" y="48">${status(node)}</text></g>`; }).join('')}
+    </svg></div>` : '<p class="network-empty">No relays are present in this chamber.</p>'}
+    ${warnings.length ? `<p class="network-warning">${warnings.map(escapeHtml).join(' · ')}</p>` : '<p class="network-legend">Solid mint links match the outgoing and accepted bands. Dashed links change bands.</p>'}`;
+  networkPanel.querySelector('[data-network-close]')?.addEventListener('click', () => { networkPanel.hidden = true; });
+  networkPanel.querySelectorAll<SVGGElement>('[data-relay-band]').forEach((node) => {
+    const tune = () => setBand(node.dataset.relayBand as Band);
+    node.addEventListener('click', tune);
+    node.addEventListener('keydown', (event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); tune(); } });
+  });
+}
+
 function moveRelative(direction: 'forward' | 'back' | 'left' | 'right'): void {
   const vector = scene.relativeMove(direction);
   dispatch({ type: 'move', dx: vector.x, dz: vector.z });
@@ -530,6 +563,7 @@ function renderHud(): void {
   });
   selector.onchange = () => loadChamber(Number(selector.value));
   controls.appendChild(selector);
+  renderNetwork();
 
   const bands: Band[] = ['low', 'mid', 'high'];
   for (const band of bands) {
@@ -543,6 +577,7 @@ function renderHud(): void {
   const actions: [string, () => void][] = [
     ['How to play', () => { tutorialIndex = 0; tutorial.hidden = false; renderTutorial(); }],
     ['Challenges', () => { challengePanel.hidden = !challengePanel.hidden; renderChallenges(); }],
+    ['Network Map', () => { networkPanel.hidden = !networkPanel.hidden; renderNetwork(); }],
     ['Settings', () => { editorPanel.hidden = true; settingsPanel.hidden = !settingsPanel.hidden; }],
     ['Level Lab', () => { settingsPanel.hidden = true; editorPanel.hidden = !editorPanel.hidden; if (!editorPanel.hidden) drawEditor(); }],
     ['Pulse (Space)', () => dispatch({ type: 'pulse', band: state.selectedBand })],

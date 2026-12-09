@@ -8,6 +8,7 @@ import { gradeClear } from '../src/sim/scoring.ts';
 import { availableChallengeCount, earnedChallenges, evaluateChallenges } from '../src/sim/challenges.ts';
 import { tideAtTurn } from '../src/sim/tides.ts';
 import { parseReplay, ReplayTimeline } from '../src/sim/replay.ts';
+import { inspectRelayNetwork } from '../src/sim/network.ts';
 import { createDraftLevel, decodePuzzleFragment, editDraftCell, encodePuzzleFragment, validateDraftLevel } from '../src/levels/editor.ts';
 
 test('crystal amplifies and moss dampens effective range', () => {
@@ -374,4 +375,36 @@ test('crouching shortens sentinel vision, including the longer-range hunter', ()
   assert.equal(crouchedHunter.status, 'playing');
   assert.equal(listener.status, 'caught');
   assert.equal(crouchedListener.status, 'playing');
+});
+
+test('relay network map lays out routes and marks band compatibility and activity', () => {
+  const state = createInitialState(CHAMBERS[0]);
+  state.relays = [
+    { id: 'source', x: 1, z: 1, accepts: 'low', emits: 'mid', links: ['sink'], cooldown: 0, overload: 0 },
+    { id: 'sink', x: 2, z: 1, accepts: 'mid', emits: 'high', links: [], cooldown: 2, overload: 0 },
+  ];
+  state.activeRelays = ['source', 'sink'];
+  state.selectedBand = 'mid';
+  const view = inspectRelayNetwork(state);
+  assert.deepEqual(view.edges, [{ from: 'source', to: 'sink', compatible: true, active: true }]);
+  assert.deepEqual(view.nodes.map(({ id, depth, selectedInput }) => ({ id, depth, selectedInput })), [
+    { id: 'source', depth: 0, selectedInput: false },
+    { id: 'sink', depth: 1, selectedInput: true },
+  ]);
+  assert.equal(view.nodes[1].cooldown, 2);
+  assert.equal(view.width >= 520, true);
+});
+
+test('relay network map identifies band changes, feedback loops, and isolated paths', () => {
+  const state = createInitialState(CHAMBERS[0]);
+  state.relays = [
+    { id: 'a', x: 1, z: 1, accepts: 'low', emits: 'mid', links: ['b'], cooldown: 0, overload: 2 },
+    { id: 'b', x: 2, z: 1, accepts: 'high', emits: 'low', links: ['a'], cooldown: 0, overload: 0 },
+    { id: 'island', x: 3, z: 1, accepts: 'mid', emits: 'mid', links: [], cooldown: 0, overload: 0 },
+  ];
+  const view = inspectRelayNetwork(state);
+  assert.equal(view.edges[0].compatible, false);
+  assert.deepEqual(new Set(view.cycles), new Set(['a', 'b']));
+  assert.deepEqual(view.disconnected, ['a', 'b']);
+  assert.equal(view.nodes[0].overloaded, true);
 });
