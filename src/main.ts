@@ -8,6 +8,7 @@ import { CHAMBERS } from './levels/chambers.ts';
 import { EXPANSION_CHAMBERS } from './levels/expansion.ts';
 import { WORLD_LEVELS } from './levels/world-01.ts';
 import { ECHO_MANOR } from './levels/manor.ts';
+import { GILDED_REACH } from './levels/gildedReach.ts';
 import { dailySeed, generateChamber } from './levels/generator.ts';
 import { storyForChamber } from './levels/story.ts';
 import { createDraftLevel, decodePuzzleFragment, editDraftCell, encodePuzzleFragment, validateDraftLevel } from './levels/editor.ts';
@@ -251,6 +252,7 @@ const ALL_CHAMBERS: LevelDefinition[] = [
   ...EXPANSION_CHAMBERS,
   ...WORLD_LEVELS,
   ECHO_MANOR,
+  GILDED_REACH,
   generateChamber(dailySeed(), CHAMBERS.length + EXPANSION_CHAMBERS.length + 1),
   generateChamber(224737, CHAMBERS.length + EXPANSION_CHAMBERS.length + 2),
 ];
@@ -1093,6 +1095,8 @@ function renderHud(): void {
     banner.hidden = true;
   }
 
+  const levelSelectorFocused = controls.querySelector('.level-select') === document.activeElement;
+  if (!levelSelectorFocused) {
   controls.innerHTML = '';
   const grades = JSON.parse(localStorage.getItem('relay-campaign-grades') ?? '{}') as Record<string, number>;
   const fragmentRecords = JSON.parse(localStorage.getItem('relay-fragment-records') ?? '{}') as Record<string, number>;
@@ -1118,11 +1122,6 @@ function renderHud(): void {
   });
   selector.onchange = () => loadChamber(Number(selector.value));
   controls.appendChild(selector);
-  renderNetwork();
-  renderJournal();
-  renderPlanner();
-  renderCampaign();
-
   const bands: Band[] = ['low', 'mid', 'high'];
   for (const band of bands) {
     const btn = document.createElement('button');
@@ -1178,8 +1177,6 @@ function renderHud(): void {
     btn.onclick = handler;
     controls.appendChild(btn);
   }
-  renderChallenges();
-  renderReplayTheatre();
   if (installPrompt) {
     const install = document.createElement('button');
     install.textContent = 'Install Relay';
@@ -1193,6 +1190,13 @@ function renderHud(): void {
     };
     controls.appendChild(install);
   }
+  }
+  renderNetwork();
+  renderJournal();
+  renderPlanner();
+  renderCampaign();
+  renderChallenges();
+  renderReplayTheatre();
 
   touchPad.innerHTML = '';
   const moves: [string, string, 'forward' | 'back' | 'left' | 'right'][] = [

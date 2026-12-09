@@ -36,6 +36,7 @@ export class RelayScene {
   private desiredPitch = 0;
   private lookSensitivity = 1;
   private chaseDistance = 2.7;
+  private playerScale = 1;
   private wallMeshes: THREE.Mesh[] = [];
   private cameraTouch = new Map<number, THREE.Vector2>();
   private lastPinchDistance = 0;
@@ -125,7 +126,7 @@ export class RelayScene {
     // Keep the look target above the low cave walls. Otherwise the collision
     // ray shortens the follow distance and pushes the avatar into the frame.
     const target = new THREE.Vector3(this.focus.x, 1.36, this.focus.z);
-    const followDistance = this.chaseDistance;
+    const followDistance = Math.max(this.chaseDistance, this.playerScale >= 1.8 ? 4.6 : this.chaseDistance);
     const offset = new THREE.Vector3(
       Math.sin(this.yaw) * followDistance,
       1.15 - this.pitch * 1.1,
@@ -307,6 +308,7 @@ export class RelayScene {
 
     const tileGeo = new THREE.BoxGeometry(0.95, 0.22, 0.95);
     const wallHeight = state.wallHeight;
+    this.playerScale = state.playerScale;
     const wallGeo = new THREE.BoxGeometry(0.96, wallHeight, 0.96);
 
     const floorMat = new THREE.MeshStandardMaterial({
@@ -347,10 +349,18 @@ export class RelayScene {
       roughness: 0.4,
     });
     const wallMat = new THREE.MeshStandardMaterial({
-      color: state.architecture === 'manor' ? 0x59605a : 0x344958,
-      roughness: 0.62,
-      metalness: 0.12,
+      color: state.architecture === 'manor' ? 0x347982 : 0x344958,
+      emissive: state.architecture === 'manor' ? 0x0b2028 : 0x000000,
+      emissiveIntensity: state.architecture === 'manor' ? 0.28 : 0,
+      roughness: state.architecture === 'manor' ? 0.48 : 0.62,
+      metalness: state.architecture === 'manor' ? 0.2 : 0.12,
     });
+    const wallCapGeometry = state.architecture === 'manor'
+      ? new THREE.BoxGeometry(0.99, 0.1, 0.99)
+      : null;
+    const wallCapMaterial = state.architecture === 'manor'
+      ? new THREE.MeshStandardMaterial({ color: 0xc38a4b, emissive: 0x633b14, emissiveIntensity: 0.22, roughness: 0.4, metalness: 0.3 })
+      : null;
 
     const roof = new THREE.Mesh(
       new THREE.BoxGeometry(state.width + 1, 0.32, state.height + 1),
@@ -360,7 +370,7 @@ export class RelayScene {
     roof.receiveShadow = true;
     this.boardGroup.add(roof);
     if (state.architecture === 'manor') {
-      const stone = new THREE.MeshStandardMaterial({ color: 0x7b6a4c, roughness: 0.48, metalness: 0.14 });
+      const stone = new THREE.MeshStandardMaterial({ color: 0xd39a57, emissive: 0x673c12, emissiveIntensity: 0.25, roughness: 0.42, metalness: 0.26 });
       const entryPillarGeometry = new THREE.BoxGeometry(0.42, wallHeight + 0.25, 0.5);
       for (const x of [30, 34]) {
         const pillar = new THREE.Mesh(entryPillarGeometry, stone);
@@ -441,6 +451,17 @@ export class RelayScene {
         inst.instanceMatrix.needsUpdate = true;
         group.add(inst);
         this.wallMeshes.push(inst as unknown as THREE.Mesh);
+        if (wallCapGeometry && wallCapMaterial) {
+          const cap = new THREE.InstancedMesh(wallCapGeometry, wallCapMaterial, positions.length);
+          positions.forEach((pos, idx) => {
+            dummy.position.set(pos.x, wallHeight + 0.01, pos.z);
+            dummy.updateMatrix();
+            cap.setMatrixAt(idx, dummy.matrix);
+          });
+          cap.instanceMatrix.needsUpdate = true;
+          group.add(cap);
+          this.wallMeshes.push(cap as unknown as THREE.Mesh);
+        }
       }
     }
 
