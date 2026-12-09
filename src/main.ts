@@ -12,6 +12,7 @@ import { parseReplay, ReplayTimeline, serializeReplay } from './sim/replay.ts';
 import { inspectRelayNetwork } from './sim/network.ts';
 import { journalProgress } from './sim/journal.ts';
 import { GamepadInput } from './sim/gamepad.ts';
+import { planRoute } from './sim/planner.ts';
 import { gradeClear } from './sim/scoring.ts';
 import { availableChallengeCount, earnedChallenges, evaluateChallenges } from './sim/challenges.ts';
 import type { Band, GameState, LevelDefinition, PlayerAction } from './sim/types.ts';
@@ -90,6 +91,13 @@ journalPanel.hidden = true;
 journalPanel.setAttribute('role', 'dialog');
 journalPanel.setAttribute('aria-label', 'Field journal');
 viewport.appendChild(journalPanel);
+
+const plannerPanel = document.createElement('aside');
+plannerPanel.className = 'planner-panel';
+plannerPanel.hidden = true;
+plannerPanel.setAttribute('role', 'dialog');
+plannerPanel.setAttribute('aria-label', 'Route planner');
+viewport.appendChild(plannerPanel);
 
 const tutorialSteps = [
   { title: 'Listen to the chamber', text: 'Your goal is the glowing exit. The sentinel patrols and reacts to sounds it can hear.' },
@@ -479,6 +487,25 @@ function renderJournal(): void {
   journalPanel.querySelector('[data-journal-close]')?.addEventListener('click', () => { journalPanel.hidden = true; });
 }
 
+function renderPlanner(): void {
+  if (plannerPanel.hidden) return;
+  const plan = planRoute(state);
+  const pathKeys = new Set(plan.path.map(({ x, z }) => `${x},${z}`));
+  const sentinelKeys = new Set(state.sentinels.map(({ x, z }) => `${x},${z}`));
+  plannerPanel.innerHTML = `<div class="planner-heading"><div><span>TACTICAL OVERVIEW</span><h2>Quiet route</h2></div><button data-planner-close aria-label="Close route planner">×</button></div>
+    ${plan.blocked ? '<p class="planner-summary planner-blocked">No traversable path to the exit in this chamber.</p>' : `<p class="planner-summary">Suggested route: <strong>${plan.turns} turns</strong> · ${plan.risk ? `<span class="route-risk">${plan.risk} sentinel-risk tiles</span>` : 'no nearby sentinel tiles'} · ${plan.fragileTiles} brittle tiles.</p>`}
+    <div class="planner-map" style="--map-columns:${state.width}" role="img" aria-label="Chamber map with suggested route">${state.tiles.map((row, z) => row.map((tile, x) => {
+      const cellKey = `${x},${z}`;
+      const player = state.player.x === x && state.player.z === z;
+      const sentinel = sentinelKeys.has(cellKey);
+      const marker = player ? 'P' : sentinel ? 'S' : tile === 'exit' ? 'E' : pathKeys.has(cellKey) ? '·' : tile === 'wall' ? '■' : tile === 'water' ? '≈' : tile === 'fragile' ? '◇' : tile === 'crystal' ? '✦' : tile === 'moss' ? 'm' : '';
+      const classes = ['planner-cell', tile, pathKeys.has(cellKey) ? 'on-route' : '', sentinel ? 'sentinel' : '', player ? 'player' : ''].filter(Boolean).join(' ');
+      return `<span class="${classes}" aria-hidden="true">${marker}</span>`;
+    }).join('')).join('')}</div>
+    <p class="planner-legend"><span>P you</span><span>E exit</span><span>S sentinel</span><span>◇ brittle floor</span><span>Mint path is suggested</span></p>`;
+  plannerPanel.querySelector('[data-planner-close]')?.addEventListener('click', () => { plannerPanel.hidden = true; });
+}
+
 function moveRelative(direction: 'forward' | 'back' | 'left' | 'right'): void {
   const vector = scene.relativeMove(direction);
   dispatch({ type: 'move', dx: vector.x, dz: vector.z });
@@ -588,6 +615,7 @@ function renderHud(): void {
   controls.appendChild(selector);
   renderNetwork();
   renderJournal();
+  renderPlanner();
 
   const bands: Band[] = ['low', 'mid', 'high'];
   for (const band of bands) {
@@ -603,6 +631,7 @@ function renderHud(): void {
     ['Challenges', () => { challengePanel.hidden = !challengePanel.hidden; renderChallenges(); }],
     ['Network Map', () => { networkPanel.hidden = !networkPanel.hidden; renderNetwork(); }],
     ['Field Journal', () => { journalPanel.hidden = !journalPanel.hidden; renderJournal(); }],
+    ['Quiet Route', () => { plannerPanel.hidden = !plannerPanel.hidden; renderPlanner(); }],
     ['Settings', () => { editorPanel.hidden = true; settingsPanel.hidden = !settingsPanel.hidden; }],
     ['Level Lab', () => { settingsPanel.hidden = true; editorPanel.hidden = !editorPanel.hidden; if (!editorPanel.hidden) drawEditor(); }],
     ['Pulse (Space)', () => dispatch({ type: 'pulse', band: state.selectedBand })],

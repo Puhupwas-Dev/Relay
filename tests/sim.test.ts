@@ -11,6 +11,7 @@ import { parseReplay, ReplayTimeline } from '../src/sim/replay.ts';
 import { inspectRelayNetwork } from '../src/sim/network.ts';
 import { FIELD_NOTES, journalProgress } from '../src/sim/journal.ts';
 import { GamepadInput, type GamepadSnapshot } from '../src/sim/gamepad.ts';
+import { planRoute } from '../src/sim/planner.ts';
 import { createDraftLevel, decodePuzzleFragment, editDraftCell, encodePuzzleFragment, validateDraftLevel } from '../src/levels/editor.ts';
 
 test('crystal amplifies and moss dampens effective range', () => {
@@ -445,4 +446,45 @@ test('gamepad stick respects deadzone and maps dominant axis with button edges',
   assert.deepEqual(input.poll(makePad([0.1, 0.9]), 30), [{ type: 'move', direction: 'back' }]);
   assert.deepEqual(input.poll(makePad([0.1, 0.9], [4]), 40), [{ type: 'band', band: 'low' }]);
   assert.deepEqual(input.poll(makePad([0.1, 0.9]), 205), [{ type: 'move', direction: 'back' }]);
+});
+
+test('route planner chooses the safer equal-length corridor and marks fragile ground', () => {
+  const level = {
+    ...CHAMBERS[0],
+    id: 'test-route-planner',
+    width: 7,
+    height: 5,
+    rows: ['#######', '#..^..#', '#.#.#E#', '#.....#', '#######'],
+    playerStart: { x: 1, z: 2 },
+    relays: [],
+    sentinels: [{ id: 's1', patrol: [{ x: 3, z: 1 }] }],
+    doors: [],
+    relics: [],
+  };
+  const plan = planRoute(createInitialState(level));
+  assert.equal(plan.blocked, false);
+  assert.equal(plan.turns, 6);
+  assert.equal(plan.fragileTiles, 0);
+  assert.equal(plan.risk, 1);
+  assert.ok(plan.path.every(({ z }) => z === 2 || z === 3));
+});
+
+test('route planner reports blocked exits and handles the player already at the exit', () => {
+  const blockedLevel = {
+    ...CHAMBERS[0],
+    id: 'test-route-blocked',
+    width: 7,
+    height: 5,
+    rows: ['#######', '#..####', '####E##', '#######', '#######'],
+    playerStart: { x: 1, z: 1 },
+    relays: [],
+    sentinels: [],
+    doors: [],
+    relics: [],
+  };
+  assert.equal(planRoute(createInitialState(blockedLevel)).blocked, true);
+  const completedLevel = { ...blockedLevel, id: 'test-route-finished', rows: ['#######', '#..####', '####E##', '#######', '#######'], playerStart: { x: 4, z: 2 } };
+  const finished = planRoute(createInitialState(completedLevel));
+  assert.equal(finished.blocked, false);
+  assert.equal(finished.turns, 0);
 });
