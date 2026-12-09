@@ -28,7 +28,7 @@ import { computeShelterBonuses, createInitialShelterState, restAtShelter, saniti
 import { campaignSummary } from './sim/campaign.ts';
 import { gradeClear } from './sim/scoring.ts';
 import { availableChallengeCount, earnedChallenges, evaluateChallenges } from './sim/challenges.ts';
-import { formatTimeRemaining, levelTimeLimitSeconds, timeIsCritical } from './sim/levelTimer.ts';
+import { campaignTimeLimitSeconds, formatTimeRemaining, timeIsCritical } from './sim/levelTimer.ts';
 import type { Band, GameState, LevelDefinition, PlayerAction } from './sim/types.ts';
 
 const root = document.getElementById('app');
@@ -288,10 +288,6 @@ editorPanel.hidden = true;
 editorPanel.setAttribute('aria-labelledby', 'editor-title');
 viewport.appendChild(editorPanel);
 
-function activeLevel(): LevelDefinition {
-  return ALL_CHAMBERS[chamberIndex] ?? draftLevel;
-}
-
 function clearOutcomeAdvance(): void {
   if (outcomeAdvanceTimer !== null) {
     window.clearInterval(outcomeAdvanceTimer);
@@ -314,7 +310,7 @@ function pauseRoundClock(): void {
 function startRoundClock(reset = false): void {
   if (roundTimer !== null) window.clearInterval(roundTimer);
   if (reset || roundRemainingMs <= 0) {
-    roundRemainingMs = levelTimeLimitSeconds(activeLevel()) * 1000;
+    roundRemainingMs = campaignTimeLimitSeconds(ALL_CHAMBERS, chamberIndex) * 1000;
   }
   roundHasStarted = true;
   roundDeadline = performance.now() + roundRemainingMs;
@@ -660,7 +656,7 @@ function loadChamber(idx: number, showFieldRecord = true): void {
   }
   scene.buildBoard(state);
   scene.syncState(state);
-  roundRemainingMs = levelTimeLimitSeconds(activeLevel()) * 1000;
+  roundRemainingMs = campaignTimeLimitSeconds(ALL_CHAMBERS, chamberIndex) * 1000;
   if (!showFieldRecord) startRoundClock(false);
   renderHud();
 }
@@ -1054,7 +1050,7 @@ function renderHud(): void {
     state.noiseSpent <= state.noiseBudget ? 'Quiet OK' : 'Over noise budget';
   const grade = state.status === 'won' ? gradeClear(state) : null;
   const survival = summarizeSurvival(state);
-  const timeLimit = levelTimeLimitSeconds(activeLevel()) * 1000;
+  const timeLimit = campaignTimeLimitSeconds(ALL_CHAMBERS, chamberIndex) * 1000;
   const timeLeft = roundDeadline === null
     ? roundHasStarted ? roundRemainingMs : timeLimit
     : Math.max(0, roundDeadline - performance.now());
