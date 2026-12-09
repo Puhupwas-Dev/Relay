@@ -18,7 +18,7 @@ export interface PatrolScheduleEntry {
   watchBand: Band;
 }
 
-const HEARING_BASE: Record<SentinelState['hearing'], number> = {
+const HEARING_BASE: Record<NonNullable<SentinelState['hearing']>, number> = {
   low: 2.5,
   mid: 4.5,
   high: 7.0,

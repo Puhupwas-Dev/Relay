@@ -1,10 +1,34 @@
 export type Band = 'low' | 'mid' | 'high' | 'sub' | 'pulse';
 
-export type HearingLevel = 'low' | 'mid' | 'high' | string;
+export type DistrictId =
+  | 'foundry'
+  | 'nave'
+  | 'sanctum'
+  | 'causeway'
+  | 'crystal'
+  | 'abyssal'
+  | string;
+
+export type HearingLevel = 'low' | 'mid' | 'high';
+
+export interface Vec3 {
+  x: number;
+  y: number;
+  z: number;
+}
 
 export interface GridPoint {
   x: number;
   z: number;
+}
+
+export interface AcousticPulse {
+  id?: string;
+  origin: GridPoint | Vec3;
+  band: Band;
+  radius?: number;
+  strength?: number;
+  viaRelayIds?: string[];
 }
 
 export interface SentinelState {
@@ -43,4 +67,10 @@ export interface TurnAction {
   sprint?: boolean;
   x?: number;
   z?: number;
+}
+
+export interface SaveSnapshot {
+  version: number;
+  timestamp?: number;
+  records: Record<string, string>;
 }

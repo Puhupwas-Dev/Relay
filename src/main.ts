@@ -1,3 +1,4 @@
+let lastAcousticCaption = '';
 function formatAcousticCaption(band: unknown, relayCount: number): string {
   return `[${String(band ?? 'pulse')}] via ${relayCount} relay(s)`;
 }
