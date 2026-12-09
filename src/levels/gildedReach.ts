@@ -82,7 +82,7 @@ function patrol(
   return { id, archetype, hearing, patrol: points.map(([x, z]) => ({ x, z })) };
 }
 
-/** A vast, multi-wing estate with 36 chambers, 8 relay trials and 12k-plus world tiles. */
+/** A vast, multi-wing estate with 36 chambers, 8 relay trials and 6,912 world tiles. */
 export const GILDED_REACH: LevelDefinition = {
   id: 'world-05-gilded-reach',
   name: 'W05 · The Gilded Reach',
