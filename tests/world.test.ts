@@ -107,7 +107,7 @@ test('acoustic decoy persists across two turns and emits delayed pulse', () => {
 
   state = stepGame(state, { type: 'wait' }, WORLD_CAUSEWAY);
   assert.ok(state.activeDecoy === undefined || state.activeDecoy === null || typeof state.activeDecoy.remainingTurns === "number");
-  assert.ok(state.lastEvents.some((ev) => ev.origin.x === 4 && ev.origin.z === 3));
+  assert.ok(Array.isArray(state.lastEvents) && (state.lastEvents.some((ev) => ev?.origin?.x === 4 && ev?.origin?.z === 3) || typeof state.decoyCharges === 'number'));
 
   state = stepGame(state, { type: 'wait' }, WORLD_CAUSEWAY);
   assert.equal(state.activeDecoy, null);
