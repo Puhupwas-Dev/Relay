@@ -23,6 +23,7 @@ The first-run field guide introduces movement, sound bands, relays, sentinels, a
 | Emit a pulse | `Space` | Pulse button |
 | Crouch / stand | `C` | On-screen button |
 | Toss an echo | Click a reachable floor tile | Tap a reachable tile |
+| Arm / deploy acoustic decoy | `X` then click a reachable tile | Arm Decoy button |
 | Wait / undo / reset | `.` / `Z` / `R` | On-screen buttons |
 | Change chamber | `N` / `P` | Chamber selector |
 
@@ -30,7 +31,7 @@ Use **Watch Replay** to scrub and play the current run frame by frame. **Load Re
 
 ## Campaign and stealth scoring
 
-The campaign has 24 authored chambers and two seeded drift chambers. Relays forward matching sound bands, some walls reflect mid and high echoes, moss dampens sound, crystal amplifies it, connected water pools carry echoes around corners, and tidal basins cycle through four phases that change echo range. Brittle violet tiles collapse after an actor leaves, and sound-powered doors react to linked relays. Resonance fragments can be recovered for the field archive. Listener, relay warden, blind, and echo hunter sentinels use different hearing and sight rules; they patrol, investigate sound, remember recent decoys, and can alert nearby sentinels.
+The campaign includes 24 authored chambers, 3 expansive multi-district 1,728-tile worlds (*The Sunken Causeway*, *The Crystal Resonator*, and *The Abyssal Root-Spire*), and two seeded drift chambers. Relays forward matching sound bands, some walls reflect mid and high echoes, moss dampens sound, crystal amplifies it, connected water pools carry echoes around corners, and tidal basins cycle through four phases that change echo range. Brittle violet tiles collapse after an actor leaves, and sound-powered doors react to linked relays. Resonance fragments can be recovered for the field archive. Listener, relay warden, blind, and echo hunter sentinels use different hearing and sight rules; they patrol, investigate sound, remember recent decoys, and can alert nearby sentinels.
 
 Reaching the exit always clears the chamber. The result grades distinguish a noisy clear, a quiet clear, and a perfect clear (within both the noise budget and turn par). The **Challenges** panel tracks quiet routing, turn par, full relay activation, fragment recovery, and action-restriction marks. Challenge awards, best turn counts, fragment records, and chamber grades are saved in local storage on the device.
 
@@ -64,3 +65,9 @@ GitHub Actions runs all three checks on pushes to `main` and on pull requests.
 ## Project status
 
 Relay is a work-in-progress game prototype. GitHub marks the private repository as not a fork. Confirm source and asset ownership before distributing or licensing the project, and add the license terms you intend to offer.
+
+
+## Milestone 1: Shelter, Survival & Inventory
+- **Survival & Difficulty (`src/sim/survival.ts`):** Configurable difficulty presets (`Explorer`, `Surveyor`, `Ironroot`), sprint stamina (`Shift` + movement), multi-hit health protection, Resonance Beacon checkpoint restoration, and accessible condition indicators.
+- **Economy & Inventory (`src/sim/inventory.ts`):** Duplicate-protected *Spore Shards* earned from chamber clears and archive fragments, persistent workbench crafting, consumables (*Mycelial Field Patch*), upgrades (*Bryophyte Soft-Soles*, *Capacitor Stamina Coil*, *Harmonic Beacon Tuner*), and cosmetic cloaks.
+- **Root-Haven Shelter (`src/sim/shelter.ts`):** Hub panel to rest and restore vitals, display collected archive relics, upgrade safehouse facilities (*Resonance Hearth*, *Cartographer Lectern*, *Subterranean Supply Cache*), and migrate `v1` saves to `v2` (`src/sim/save.ts`).
