@@ -5,6 +5,7 @@ import type {
   RelayNode,
   TileKind,
 } from './types.ts';
+import type { WorldSpatialIndex } from './spatial.ts';
 import { tideEchoBonus, type TidePhase } from './tides.ts';
 
 export const BAND_RANGE: Record<Band, number> = {
@@ -107,6 +108,7 @@ export function propagateSound(
   origin: GridPos,
   band: Band,
   tide: TidePhase = 'still',
+  spatial?: WorldSpatialIndex,
 ): { events: AcousticEvent[]; triggeredRelayIds: string[] } {
   const range = effectiveRange(tiles, origin, band, tide);
 
@@ -175,7 +177,11 @@ export function propagateSound(
   const triggeredRelayIds: string[] = [];
   const queue: { relay: RelayNode; path: string[]; energy: number }[] = [];
 
-  for (const relay of relays) {
+  const candidateRelays = spatial
+    ? spatial.queryRelaysInRadius(origin, range)
+    : relays;
+
+  for (const relay of candidateRelays) {
     if (relay.cooldown > 0 || relay.overload >= 2 || relay.accepts !== band) {
       continue;
     }
