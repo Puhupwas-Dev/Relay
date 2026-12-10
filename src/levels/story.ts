@@ -29,6 +29,11 @@ export const CHAMBER_STORY: Record<string, ChamberStory> = {
   'chamber-22': { title: 'Archive of small echoes', logline: 'Fragments lie near two patrol routes where only brief quiet windows remain.', objective: 'Recover the archive fragments without making a sound that gives away your crossing.' },
   'chamber-23': { title: 'The long root', logline: 'A relay warden waits at the far end of a root that seems to keep the sound alive.', objective: 'Send a compatible note into the network and use the broken branch as cover.' },
   'chamber-24': { title: 'Last resonance', logline: 'A final hunter and warden guard a flooded route across a brittle island.', objective: 'Combine crouching, relay routing, fragment recovery, and tide timing to leave the basin.' },
+  'world-01': {
+    title: 'The Sunken Causeway',
+    logline: 'Five flooded districts link the intake cisterns to the surface spire.',
+    objective: 'Cross the Entry Cistern, Overgrown Nave, Tidal Aqueduct, and Warden Watchtower. Energize the relay chain to unseal the Deep Root Sanctum.',
+  },
 };
 
 export function storyForChamber(id: string, name: string): ChamberStory {

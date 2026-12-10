@@ -1,14 +1,17 @@
 import { isWalkable } from '../src/sim/acoustics.ts';
 import { CHAMBERS } from '../src/levels/chambers.ts';
 import { EXPANSION_CHAMBERS } from '../src/levels/expansion.ts';
+import { WORLD_LEVELS } from '../src/levels/world-01.ts';
 import { dailySeed, generateChamber } from '../src/levels/generator.ts';
 import { createInitialState } from '../src/sim/engine.ts';
+import { findRegionAt } from '../src/sim/world.ts';
 
 const suite = [
   ...CHAMBERS,
   ...EXPANSION_CHAMBERS,
-  generateChamber(dailySeed(), CHAMBERS.length + EXPANSION_CHAMBERS.length + 1),
-  generateChamber(224737, CHAMBERS.length + EXPANSION_CHAMBERS.length + 2),
+  ...WORLD_LEVELS,
+  generateChamber(dailySeed(), CHAMBERS.length + EXPANSION_CHAMBERS.length + WORLD_LEVELS.length + 1),
+  generateChamber(224737, CHAMBERS.length + EXPANSION_CHAMBERS.length + WORLD_LEVELS.length + 2),
 ];
 
 let failed = false;
@@ -93,6 +96,29 @@ for (const chamber of suite) {
     relicIds.add(key);
   }
 
+  if (chamber.isWorld) {
+    if (!chamber.regions || chamber.regions.length === 0) {
+      console.error(`${chamber.id}: world level must define regions`);
+      failed = true;
+    }
+    for (const cp of chamber.checkpoints ?? []) {
+      if (!isWalkable(state.tiles, cp.x, cp.z)) {
+        console.error(`${chamber.id}: checkpoint ${cp.id} is on blocked tile (${cp.x},${cp.z})`);
+        failed = true;
+      }
+      if (!findRegionAt(chamber.regions, cp)) {
+        console.error(`${chamber.id}: checkpoint ${cp.id} is outside all regions`);
+        failed = true;
+      }
+    }
+    for (const lm of chamber.landmarks ?? []) {
+      if (!findRegionAt(chamber.regions, lm)) {
+        console.error(`${chamber.id}: landmark ${lm.id} is outside all regions`);
+        failed = true;
+      }
+    }
+  }
+
   // Treat sound-opened doors as traversable when checking whether any exit
   // can be reached from the spawn, so gated chambers are not rejected.
   const openableDoor = new Set(state.doors.map((door) => `${door.x},${door.z}`));
@@ -120,4 +146,4 @@ for (const chamber of suite) {
 if (failed) {
   throw new Error('Chamber verification failed');
 }
-console.log(`Verified ${suite.length} chambers.`);
+console.log(`Verified ${suite.length} chambers and worlds.`);
